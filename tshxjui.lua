@@ -11192,6 +11192,25 @@ VisualLeft:AddToggle(
                 Text = "环境预设",
             }
         )
+
+        WorldRight:AddDivider()
+
+        WorldRight:AddDropdown(
+            "WeatherMode",
+            {
+                Values = {
+                    "关闭",
+                    "下雨",
+                    "下雪",
+                    "雷暴",
+                    "樱花",
+                },
+
+                Default = 1,
+                Multi = false,
+                Text = "天气",
+            }
+        )
     end
 )
 
@@ -30874,8 +30893,263 @@ CART3R_Module(
                         )
                 end
 
+                end
+
+                ------------------------------------------------
+                -- WEATHER ENVIRONMENT
+                -- 天气直接加载进原来的环境系统
+                ------------------------------------------------
+
+                local Weather =
+                    Library.Options.WeatherMode
+                    and
+                    Library.Options.WeatherMode.Value
+                    or
+                    "关闭"
+
+                ------------------------------------------------
+                -- RAIN
+                ------------------------------------------------
+
+                if Weather == "下雨" then
+
+                    Lighting.ClockTime =
+                        17
+
+                    Lighting.Brightness =
+                        1.45
+
+                    Lighting.Ambient =
+                        Color3.fromRGB(
+                            88,
+                            94,
+                            105
+                        )
+
+                    Lighting.OutdoorAmbient =
+                        Color3.fromRGB(
+                            72,
+                            79,
+                            90
+                        )
+
+                    Lighting.GlobalShadows =
+                        true
+
+                    if
+                        not (
+                            Library.Toggles.RemoveFog
+                            and
+                            Library.Toggles.RemoveFog.Value
+                        )
+                    then
+
+                        Lighting.FogStart =
+                            15
+
+                        Lighting.FogEnd =
+                            520
+
+                        Lighting.FogColor =
+                            Color3.fromRGB(
+                                115,
+                                125,
+                                138
+                            )
+                    end
+
+                ------------------------------------------------
+                -- SNOW
+                ------------------------------------------------
+
+                elseif Weather == "下雪" then
+
+                    Lighting.ClockTime =
+                        11.5
+
+                    Lighting.Brightness =
+                        2.35
+
+                    Lighting.Ambient =
+                        Color3.fromRGB(
+                            178,
+                            186,
+                            200
+                        )
+
+                    Lighting.OutdoorAmbient =
+                        Color3.fromRGB(
+                            165,
+                            178,
+                            195
+                        )
+
+                    Lighting.GlobalShadows =
+                        true
+
+                    if
+                        not (
+                            Library.Toggles.RemoveFog
+                            and
+                            Library.Toggles.RemoveFog.Value
+                        )
+                    then
+
+                        Lighting.FogStart =
+                            30
+
+                        Lighting.FogEnd =
+                            650
+
+                        Lighting.FogColor =
+                            Color3.fromRGB(
+                                205,
+                                216,
+                                230
+                            )
+                    end
+
+                ------------------------------------------------
+                -- THUNDERSTORM
+                ------------------------------------------------
+
+                elseif Weather == "雷暴" then
+
+                    Lighting.ClockTime =
+                        20
+
+                    Lighting.Brightness =
+                        CTX.WeatherFlash
+                        and
+                        4.8
+                        or
+                        0.85
+
+                    Lighting.Ambient =
+                        CTX.WeatherFlash
+                        and
+                        Color3.fromRGB(
+                            205,
+                            215,
+                            255
+                        )
+                        or
+                        Color3.fromRGB(
+                            38,
+                            43,
+                            58
+                        )
+
+                    Lighting.OutdoorAmbient =
+                        CTX.WeatherFlash
+                        and
+                        Color3.fromRGB(
+                            180,
+                            195,
+                            255
+                        )
+                        or
+                        Color3.fromRGB(
+                            25,
+                            31,
+                            46
+                        )
+
+                    Lighting.GlobalShadows =
+                        true
+
+                    if
+                        not (
+                            Library.Toggles.RemoveFog
+                            and
+                            Library.Toggles.RemoveFog.Value
+                        )
+                    then
+
+                        Lighting.FogStart =
+                            8
+
+                        Lighting.FogEnd =
+                            320
+
+                        Lighting.FogColor =
+                            Color3.fromRGB(
+                                65,
+                                72,
+                                88
+                            )
+                    end
+
+                ------------------------------------------------
+                -- SAKURA
+                ------------------------------------------------
+
+                elseif Weather == "樱花" then
+
+                    Lighting.ClockTime =
+                        15
+
+                    Lighting.Brightness =
+                        2.7
+
+                    Lighting.Ambient =
+                        Color3.fromRGB(
+                            205,
+                            178,
+                            190
+                        )
+
+                    Lighting.OutdoorAmbient =
+                        Color3.fromRGB(
+                            190,
+                            165,
+                            180
+                        )
+
+                    Lighting.GlobalShadows =
+                        true
+
+                    if
+                        not (
+                            Library.Toggles.RemoveFog
+                            and
+                            Library.Toggles.RemoveFog.Value
+                        )
+                    then
+
+                        Lighting.FogStart =
+                            70
+
+                        Lighting.FogEnd =
+                            900
+
+                        Lighting.FogColor =
+                            Color3.fromRGB(
+                                230,
+                                196,
+                                210
+                            )
+                    end
+                end
+
+                ------------------------------------------------
+                -- REMOVE FOG 必须最后处理
+                ------------------------------------------------
+
+                if
+                    Library.Toggles.RemoveFog
+                    and
+                    Library.Toggles.RemoveFog.Value
+                then
+
+                    Lighting.FogStart =
+                        0
+
+                    Lighting.FogEnd =
+                        1000000
+                end
+
                 CTX.UpdateWorldEffects()
-            end
 
         --------------------------------------------------------
         -- RESTORE
@@ -31023,6 +31297,928 @@ CART3R_Module(
 
         print(
             "[CART3R] World runtime ready"
+        )
+    end
+)
+
+--============================================================
+-- WEATHER RUNTIME
+-- RAIN / SNOW / THUNDER / SAKURA
+--============================================================
+
+CART3R_Module(
+    "WEATHER RUNTIME",
+
+    function()
+
+        local Library =
+            CTX.Library
+
+        local Lighting =
+            CTX.Lighting
+
+        local RunService =
+            CTX.RunService
+
+        --------------------------------------------------------
+        -- STATE
+        --------------------------------------------------------
+
+        CTX.WeatherObjects =
+            CTX.WeatherObjects
+            or
+            {}
+
+        CTX.WeatherFlash =
+            false
+
+        --------------------------------------------------------
+        -- COLOR CORRECTION
+        --------------------------------------------------------
+
+        local WeatherColor =
+            Lighting:
+                FindFirstChild(
+                    "CART3R_WeatherColor"
+                )
+
+        if not WeatherColor then
+
+            WeatherColor =
+                Instance.new(
+                    "ColorCorrectionEffect"
+                )
+
+            WeatherColor.Name =
+                "CART3R_WeatherColor"
+
+            WeatherColor.Enabled =
+                false
+
+            WeatherColor.Parent =
+                Lighting
+        end
+
+        CTX.WeatherColor =
+            WeatherColor
+
+        --------------------------------------------------------
+        -- DELETE OLD WEATHER
+        --------------------------------------------------------
+
+        CTX.ClearWeather =
+            function()
+
+                CTX.WeatherFlash =
+                    false
+
+                for _,
+                    Object
+                in ipairs(
+                    CTX.WeatherObjects
+                ) do
+
+                    if Object then
+
+                        pcall(
+                            function()
+
+                                Object:
+                                    Destroy()
+                            end
+                        )
+                    end
+                end
+
+                table.clear(
+                    CTX.WeatherObjects
+                )
+
+                if WeatherColor then
+
+                    WeatherColor.Enabled =
+                        false
+
+                    WeatherColor.Brightness =
+                        0
+
+                    WeatherColor.Contrast =
+                        0
+
+                    WeatherColor.Saturation =
+                        0
+
+                    WeatherColor.TintColor =
+                        Color3.new(
+                            1,
+                            1,
+                            1
+                        )
+                end
+            end
+
+        --------------------------------------------------------
+        -- ROOT PART
+        --------------------------------------------------------
+
+        local function CreateWeatherRoot()
+
+            local Part =
+                Instance.new(
+                    "Part"
+                )
+
+            Part.Name =
+                "CART3R_WeatherRoot"
+
+            Part.Anchored =
+                true
+
+            Part.CanCollide =
+                false
+
+            Part.CanTouch =
+                false
+
+            Part.CanQuery =
+                false
+
+            Part.CastShadow =
+                false
+
+            Part.Transparency =
+                1
+
+            Part.Size =
+                Vector3.new(
+                    85,
+                    1,
+                    85
+                )
+
+            Part.Parent =
+                workspace
+
+            table.insert(
+                CTX.WeatherObjects,
+                Part
+            )
+
+            return Part
+        end
+
+        --------------------------------------------------------
+        -- COMMON EMITTER
+        --------------------------------------------------------
+
+        local function CreateEmitter(
+            Parent
+        )
+
+            local Emitter =
+                Instance.new(
+                    "ParticleEmitter"
+                )
+
+            Emitter.Enabled =
+                true
+
+            Emitter.EmissionDirection =
+                Enum.NormalId.Bottom
+
+            Emitter.Shape =
+                Enum.ParticleEmitterShape.Box
+
+            Emitter.ShapeStyle =
+                Enum.ParticleEmitterShapeStyle.Volume
+
+            Emitter.SpreadAngle =
+                Vector2.new(
+                    4,
+                    4
+                )
+
+            Emitter.LightInfluence =
+                0
+
+            Emitter.Parent =
+                Parent
+
+            return Emitter
+        end
+
+        --------------------------------------------------------
+        -- RAIN
+        --------------------------------------------------------
+
+        local function CreateRain()
+
+            local Root =
+                CreateWeatherRoot()
+
+            local Rain =
+                CreateEmitter(
+                    Root
+                )
+
+            Rain.Name =
+                "CART3R_Rain"
+
+            Rain.Texture =
+                "rbxasset://textures/particles/sparkles_main.dds"
+
+            Rain.Rate =
+                360
+
+            Rain.Lifetime =
+                NumberRange.new(
+                    1.1,
+                    1.55
+                )
+
+            Rain.Speed =
+                NumberRange.new(
+                    70,
+                    90
+                )
+
+            Rain.Acceleration =
+                Vector3.new(
+                    3,
+                    -70,
+                    1
+                )
+
+            Rain.Size =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.12
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        0.07
+                    ),
+                })
+
+            Rain.Transparency =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.25
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        0.85,
+                        0.35
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        1
+                    ),
+                })
+
+            Rain.Color =
+                ColorSequence.new(
+                    Color3.fromRGB(
+                        180,
+                        205,
+                        230
+                    )
+                )
+
+            Rain.Orientation =
+                Enum.ParticleOrientation.VelocityParallel
+
+            Rain.Drag =
+                0
+
+            WeatherColor.Enabled =
+                true
+
+            WeatherColor.Brightness =
+                -0.06
+
+            WeatherColor.Contrast =
+                0.12
+
+            WeatherColor.Saturation =
+                -0.3
+
+            WeatherColor.TintColor =
+                Color3.fromRGB(
+                    200,
+                    215,
+                    230
+                )
+
+            return Root
+        end
+
+        --------------------------------------------------------
+        -- SNOW
+        --------------------------------------------------------
+
+        local function CreateSnow()
+
+            local Root =
+                CreateWeatherRoot()
+
+            local Snow =
+                CreateEmitter(
+                    Root
+                )
+
+            Snow.Name =
+                "CART3R_Snow"
+
+            Snow.Texture =
+                "rbxasset://textures/particles/sparkles_main.dds"
+
+            Snow.Rate =
+                135
+
+            Snow.Lifetime =
+                NumberRange.new(
+                    4,
+                    6.5
+                )
+
+            Snow.Speed =
+                NumberRange.new(
+                    7,
+                    14
+                )
+
+            Snow.Acceleration =
+                Vector3.new(
+                    1,
+                    -4,
+                    0
+                )
+
+            Snow.SpreadAngle =
+                Vector2.new(
+                    28,
+                    28
+                )
+
+            Snow.Size =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.16
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        0.5,
+                        0.27
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        0.18
+                    ),
+                })
+
+            Snow.Transparency =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.12
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        0.85,
+                        0.18
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        1
+                    ),
+                })
+
+            Snow.Color =
+                ColorSequence.new(
+                    Color3.fromRGB(
+                        245,
+                        250,
+                        255
+                    )
+                )
+
+            Snow.Rotation =
+                NumberRange.new(
+                    0,
+                    360
+                )
+
+            Snow.RotSpeed =
+                NumberRange.new(
+                    -25,
+                    25
+                )
+
+            WeatherColor.Enabled =
+                true
+
+            WeatherColor.Brightness =
+                0.035
+
+            WeatherColor.Contrast =
+                0.04
+
+            WeatherColor.Saturation =
+                -0.22
+
+            WeatherColor.TintColor =
+                Color3.fromRGB(
+                    225,
+                    235,
+                    255
+                )
+
+            return Root
+        end
+
+        --------------------------------------------------------
+        -- SAKURA
+        --------------------------------------------------------
+
+        local function CreateSakura()
+
+            local Root =
+                CreateWeatherRoot()
+
+            local Sakura =
+                CreateEmitter(
+                    Root
+                )
+
+            Sakura.Name =
+                "CART3R_Sakura"
+
+            Sakura.Texture =
+                "rbxasset://textures/particles/sparkles_main.dds"
+
+            Sakura.Rate =
+                70
+
+            Sakura.Lifetime =
+                NumberRange.new(
+                    5,
+                    8
+                )
+
+            Sakura.Speed =
+                NumberRange.new(
+                    5,
+                    11
+                )
+
+            Sakura.Acceleration =
+                Vector3.new(
+                    7,
+                    -2.5,
+                    3
+                )
+
+            Sakura.SpreadAngle =
+                Vector2.new(
+                    35,
+                    35
+                )
+
+            Sakura.Size =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.18
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        0.5,
+                        0.28
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        0.12
+                    ),
+                })
+
+            Sakura.Transparency =
+                NumberSequence.new({
+
+                    NumberSequenceKeypoint.new(
+                        0,
+                        0.12
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        0.75,
+                        0.2
+                    ),
+
+                    NumberSequenceKeypoint.new(
+                        1,
+                        1
+                    ),
+                })
+
+            Sakura.Color =
+                ColorSequence.new({
+
+                    ColorSequenceKeypoint.new(
+                        0,
+                        Color3.fromRGB(
+                            255,
+                            185,
+                            210
+                        )
+                    ),
+
+                    ColorSequenceKeypoint.new(
+                        0.5,
+                        Color3.fromRGB(
+                            255,
+                            215,
+                            228
+                        )
+                    ),
+
+                    ColorSequenceKeypoint.new(
+                        1,
+                        Color3.fromRGB(
+                            245,
+                            160,
+                            195
+                        )
+                    ),
+                })
+
+            Sakura.Rotation =
+                NumberRange.new(
+                    0,
+                    360
+                )
+
+            Sakura.RotSpeed =
+                NumberRange.new(
+                    -90,
+                    90
+                )
+
+            Sakura.Drag =
+                1.5
+
+            WeatherColor.Enabled =
+                true
+
+            WeatherColor.Brightness =
+                0.025
+
+            WeatherColor.Contrast =
+                0.06
+
+            WeatherColor.Saturation =
+                0.12
+
+            WeatherColor.TintColor =
+                Color3.fromRGB(
+                    255,
+                    225,
+                    235
+                )
+
+            return Root
+        end
+
+        --------------------------------------------------------
+        -- THUNDERSTORM
+        --------------------------------------------------------
+
+        local function CreateThunder()
+
+            local Root =
+                CreateRain()
+
+            WeatherColor.Enabled =
+                true
+
+            WeatherColor.Brightness =
+                -0.12
+
+            WeatherColor.Contrast =
+                0.2
+
+            WeatherColor.Saturation =
+                -0.45
+
+            WeatherColor.TintColor =
+                Color3.fromRGB(
+                    170,
+                    185,
+                    220
+                )
+
+            return Root
+        end
+
+        --------------------------------------------------------
+        -- APPLY WEATHER
+        --------------------------------------------------------
+
+        CTX.ApplyWeather =
+            function()
+
+                CTX.ClearWeather()
+
+                local Mode =
+                    Library.Options.WeatherMode
+                    and
+                    Library.Options.WeatherMode.Value
+                    or
+                    "关闭"
+
+                if Mode == "关闭" then
+
+    ------------------------------------------------
+    -- 清除天气后重新加载用户原来的环境设置
+    ------------------------------------------------
+
+    CTX.WeatherFlash =
+        false
+
+    if CTX.ApplyWorldSettings then
+
+        pcall(
+            CTX.ApplyWorldSettings
+        )
+    end
+
+    return
+end
+
+                ------------------------------------------------
+                -- 自动启用原来的环境模块
+                ------------------------------------------------
+
+                if
+                    Library.Toggles.WorldEnabled
+                    and
+                    not Library.Toggles.WorldEnabled.Value
+                then
+
+                    pcall(
+                        function()
+
+                            Library.Toggles.WorldEnabled:
+                                SetValue(
+                                    true
+                                )
+                        end
+                    )
+                end
+
+                ------------------------------------------------
+                -- CREATE
+                ------------------------------------------------
+
+                if Mode == "下雨" then
+
+                    CreateRain()
+
+                elseif Mode == "下雪" then
+
+                    CreateSnow()
+
+                elseif Mode == "雷暴" then
+
+                    CreateThunder()
+
+                elseif Mode == "樱花" then
+
+                    CreateSakura()
+                end
+
+                ------------------------------------------------
+                -- 刷新原来的环境函数
+                ------------------------------------------------
+
+                if CTX.ApplyWorldSettings then
+
+                    pcall(
+                        CTX.ApplyWorldSettings
+                    )
+                end
+            end
+
+        --------------------------------------------------------
+        -- FOLLOW CAMERA
+        --------------------------------------------------------
+
+        RunService.RenderStepped:
+            Connect(
+                function()
+
+                    if
+                        CTX.Unloaded
+                        or
+                        Library.Unloaded
+                    then
+
+                        return
+                    end
+
+                    local Camera =
+                        workspace.CurrentCamera
+
+                    if not Camera then
+                        return
+                    end
+
+                    for _,
+                        Object
+                    in ipairs(
+                        CTX.WeatherObjects
+                    ) do
+
+                        if
+                            Object
+                            and
+                            Object:IsA(
+                                "BasePart"
+                            )
+                            and
+                            Object.Parent
+                        then
+
+                            Object.CFrame =
+                                CFrame.new(
+                                    Camera.CFrame.Position
+                                    +
+                                    Vector3.new(
+                                        0,
+                                        35,
+                                        0
+                                    )
+                                )
+                        end
+                    end
+                end
+            )
+
+        --------------------------------------------------------
+        -- THUNDER LOOP
+        --------------------------------------------------------
+
+        task.spawn(
+            function()
+
+                local RandomGenerator =
+                    Random.new()
+
+                while
+                    not CTX.Unloaded
+                    and
+                    not Library.Unloaded
+                do
+
+                    task.wait(
+                        RandomGenerator:
+                            NextNumber(
+                                3.5,
+                                8
+                            )
+                    )
+
+                    local Mode =
+                        Library.Options.WeatherMode
+                        and
+                        Library.Options.WeatherMode.Value
+                        or
+                        "关闭"
+
+                    if Mode == "雷暴" then
+
+                        ------------------------------------------------
+                        -- FIRST FLASH
+                        ------------------------------------------------
+
+                        CTX.WeatherFlash =
+                            true
+
+                        if CTX.ApplyWorldSettings then
+
+                            pcall(
+                                CTX.ApplyWorldSettings
+                            )
+                        end
+
+                        WeatherColor.Brightness =
+                            0.32
+
+                        task.wait(
+                            0.07
+                        )
+
+                        ------------------------------------------------
+                        -- DARK
+                        ------------------------------------------------
+
+                        CTX.WeatherFlash =
+                            false
+
+                        WeatherColor.Brightness =
+                            -0.12
+
+                        if CTX.ApplyWorldSettings then
+
+                            pcall(
+                                CTX.ApplyWorldSettings
+                            )
+                        end
+
+                        ------------------------------------------------
+                        -- SOMETIMES SECOND FLASH
+                        ------------------------------------------------
+
+                        if
+                            RandomGenerator:
+                                NextNumber()
+                            >
+                            0.45
+                        then
+
+                            task.wait(
+                                0.08
+                            )
+
+                            CTX.WeatherFlash =
+                                true
+
+                            WeatherColor.Brightness =
+                                0.22
+
+                            if CTX.ApplyWorldSettings then
+
+                                pcall(
+                                    CTX.ApplyWorldSettings
+                                )
+                            end
+
+                            task.wait(
+                                0.055
+                            )
+
+                            CTX.WeatherFlash =
+                                false
+
+                            WeatherColor.Brightness =
+                                -0.12
+
+                            if CTX.ApplyWorldSettings then
+
+                                pcall(
+                                    CTX.ApplyWorldSettings
+                                )
+                            end
+                        end
+                    end
+                end
+            end
+        )
+
+        --------------------------------------------------------
+        -- DROPDOWN
+        --------------------------------------------------------
+
+        if
+            Library.Options.WeatherMode
+        then
+
+            Library.Options.WeatherMode:
+                OnChanged(
+                    function()
+
+                        pcall(
+                            CTX.ApplyWeather
+                        )
+                    end
+                )
+        end
+
+        print(
+            "[CART3R] Weather runtime ready"
         )
     end
 )
@@ -32488,11 +33684,43 @@ CART3R_Module(
 
                 task.wait()
 
-                CTX.ConfigLoading =
-                    false
+CTX.ConfigLoading =
+    false
 
-                CTX.ConfigMeta.Name =
-                    Name
+--------------------------------------------------------
+-- 配置加载完成后刷新需要重新构建的功能
+--------------------------------------------------------
+
+pcall(
+    function()
+
+        ------------------------------------------------
+        -- 天气
+        ------------------------------------------------
+
+        if
+            CTX.ApplyWeather
+            and
+            Library.Options.WeatherMode
+        then
+
+            CTX.ApplyWeather()
+        end
+
+        ------------------------------------------------
+        -- 环境
+        ------------------------------------------------
+
+        if CTX.ApplyWorldSettings then
+
+            CTX.ApplyWorldSettings()
+        end
+
+    end
+)
+
+CTX.ConfigMeta.Name =
+    Name
 
                 pcall(
                     function()
