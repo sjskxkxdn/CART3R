@@ -31473,40 +31473,91 @@ CART3R_Module(
         --------------------------------------------------------
 
         local function CreateEmitter(
-            Parent
+    Parent
+)
+
+    local Emitter =
+        Instance.new(
+            "ParticleEmitter"
         )
 
-            local Emitter =
-                Instance.new(
-                    "ParticleEmitter"
-                )
+    Emitter.Name =
+        "CART3R_WeatherEmitter"
 
-            Emitter.Enabled =
-                true
+    ------------------------------------------------
+    -- 先放到天气 Part
+    ------------------------------------------------
 
-            Emitter.EmissionDirection =
-                Enum.NormalId.Bottom
+    Emitter.Parent =
+        Parent
 
-            Emitter.Shape =
-                Enum.ParticleEmitterShape.Box
+    ------------------------------------------------
+    -- 基础发射
+    ------------------------------------------------
 
-            Emitter.ShapeStyle =
-                Enum.ParticleEmitterShapeStyle.Volume
+    Emitter.Enabled =
+        true
 
-            Emitter.SpreadAngle =
-                Vector2.new(
-                    4,
-                    4
-                )
+    Emitter.Rate =
+        100
 
-            Emitter.LightInfluence =
-                0
+    Emitter.Lifetime =
+        NumberRange.new(
+            2,
+            3
+        )
 
-            Emitter.Parent =
-                Parent
+    Emitter.Speed =
+        NumberRange.new(
+            10,
+            15
+        )
 
-            return Emitter
-        end
+    ------------------------------------------------
+    -- 朝下
+    ------------------------------------------------
+
+    Emitter.EmissionDirection =
+        Enum.NormalId.Bottom
+
+    Emitter.SpreadAngle =
+        Vector2.new(
+            8,
+            8
+        )
+
+    ------------------------------------------------
+    -- 保证明显可见
+    ------------------------------------------------
+
+    Emitter.LightInfluence =
+        0
+
+    Emitter.LightEmission =
+        0.15
+
+    Emitter.Transparency =
+        NumberSequence.new(
+            0
+        )
+
+    Emitter.Size =
+        NumberSequence.new(
+            0.7
+        )
+
+    ------------------------------------------------
+    -- 立即喷一批
+    -- 不用等 Rate 慢慢生成
+    ------------------------------------------------
+
+    Emitter:
+        Emit(
+            80
+        )
+
+    return Emitter
+end
 
         --------------------------------------------------------
         -- RAIN
@@ -32213,14 +32264,39 @@ end
         then
 
             Library.Options.WeatherMode:
-                OnChanged(
-                    function()
+    OnChanged(
+        function()
 
-                        pcall(
-                            CTX.ApplyWeather
-                        )
-                    end
+            local Success,
+                ErrorMessage =
+                pcall(
+                    CTX.ApplyWeather
                 )
+
+            if not Success then
+
+                warn(
+                    "[CART3R WEATHER ERROR] "
+                    ..
+                    tostring(
+                        ErrorMessage
+                    )
+                )
+
+                if CTX.Notify then
+
+                    CTX.Notify(
+                        "天气错误",
+                        tostring(
+                            ErrorMessage
+                        ),
+                        "triangle-alert",
+                        6
+                    )
+                end
+            end
+        end
+    )
         end
 
         print(
