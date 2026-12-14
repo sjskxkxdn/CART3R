@@ -9456,453 +9456,787 @@ CART3R_Module(
         BoxCorner.Parent =
             Box
 
-        CTX.DummyNormalColor =
-            Color3.fromRGB(
-                105,
-                22,
-                28
-            )
+        --------------------------------------------------------
+-- FIXED CART3R AIM DUMMY
+-- 修复自瞄小人错位 / 层级 / 最近模式
+--------------------------------------------------------
 
-        CTX.DummyHoverColor =
-            Color3.fromRGB(
-                145,
-                30,
-                38
-            )
+CTX.DummyNormalColor =
+    Color3.fromRGB(
+        78,
+        18,
+        24
+    )
 
-        CTX.DummySelectedColor =
-            Color3.fromRGB(
-                220,
-                42,
-                54
-            )
+CTX.DummyHoverColor =
+    Color3.fromRGB(
+        135,
+        27,
+        37
+    )
 
-        CTX.DummyStrokeColor =
-            Color3.fromRGB(
-                255,
-                65,
-                75
-            )
+CTX.DummySelectedColor =
+    Color3.fromRGB(
+        225,
+        42,
+        56
+    )
 
-        CTX.DummyParts =
-            {}
+CTX.DummyStrokeColor =
+    Color3.fromRGB(
+        255,
+        70,
+        82
+    )
 
-        CTX.DummyPartTargets =
-            {}
 
-        local function MakeDummyPart(
-            Name,
-            Position,
-            Size,
-            Radius,
-            AimTarget
+CTX.DummyParts =
+    {}
+
+CTX.DummyPartTargets =
+    {}
+
+
+--------------------------------------------------------
+-- 小人专用容器
+-- 所有身体部位都相对于这个 Frame
+-- 不再直接拿 DummyArea 定死位置
+--------------------------------------------------------
+
+local DummyCharacter =
+    Instance.new(
+        "Frame"
+    )
+
+DummyCharacter.Name =
+    "CART3R_AimDummyCharacter"
+
+DummyCharacter.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0
+    )
+
+DummyCharacter.Position =
+    UDim2.new(
+        0.5,
+        0,
+        0,
+        18
+    )
+
+DummyCharacter.Size =
+    UDim2.fromOffset(
+        92,
+        125
+    )
+
+DummyCharacter.BackgroundTransparency =
+    1
+
+DummyCharacter.BorderSizePixel =
+    0
+
+DummyCharacter.ZIndex =
+    3
+
+DummyCharacter.Parent =
+    DummyArea
+
+CTX.DummyCharacter =
+    DummyCharacter
+
+
+--------------------------------------------------------
+-- 创建身体部位
+--------------------------------------------------------
+
+local function MakeDummyPart(
+    Name,
+    Position,
+    Size,
+    Radius,
+    AimTarget,
+    Rotation
+)
+
+    local Part =
+        Instance.new(
+            "TextButton"
         )
 
-            local Part =
-                Instance.new(
-                    "TextButton"
-                )
+    Part.Name =
+        Name
 
-            Part.Name =
-                Name
-
-            Part.Position =
-                Position
-
-            Part.Size =
-                Size
-
-            Part.BackgroundColor3 =
-                CTX.DummyNormalColor
-
-            Part.BorderSizePixel =
-                0
-
-            Part.AutoButtonColor =
-                false
-
-            Part.Text =
-                ""
-
-            Part.ZIndex =
-                3
-
-            Part.Parent =
-                DummyArea
-
-            local Corner =
-                Instance.new(
-                    "UICorner"
-                )
-
-            Corner.CornerRadius =
-                UDim.new(
-                    0,
-                    Radius
-                    or
-                    3
-                )
-
-            Corner.Parent =
-                Part
-
-            local Stroke =
-                Instance.new(
-                    "UIStroke"
-                )
-
-            Stroke.Name =
-                "SelectionStroke"
-
-            Stroke.Color =
-                CTX.DummyStrokeColor
-
-            Stroke.Thickness =
-                1.3
-
-            Stroke.Transparency =
-                0.05
-
-            Stroke.Parent =
-                Part
-
-            CTX.DummyParts[
-                Name
-            ] =
-                Part
-
-            CTX.DummyPartTargets[
-                Name
-            ] =
-                AimTarget
-
-            Part.MouseEnter:
-                Connect(
-                    function()
-
-                        local Current =
-                            Library.Options.AimHitbox
-                            and
-                            Library.Options.AimHitbox.Value
-
-                        if Current ~= AimTarget then
-
-                            Part.BackgroundColor3 =
-                                CTX.DummyHoverColor
-                        end
-                    end
-                )
-
-            Part.MouseLeave:
-                Connect(
-                    function()
-
-                        local Current =
-                            Library.Options.AimHitbox
-                            and
-                            Library.Options.AimHitbox.Value
-
-                        if Current ~= AimTarget then
-
-                            Part.BackgroundColor3 =
-                                CTX.DummyNormalColor
-                        end
-                    end
-                )
-
-            Part.Activated:
-                Connect(
-                    function()
-
-                        if
-                            Library.Options.AimHitbox
-                            and
-                            Library.Options.AimHitbox.SetValue
-                        then
-
-                            Library.Options.AimHitbox:
-                                SetValue(
-                                    AimTarget
-                                )
-                        end
-                    end
-                )
-
-            return Part
-        end
-
-        MakeDummyPart(
-            "Head",
-            UDim2.fromOffset(
-                63,
-                21
-            ),
-            UDim2.fromOffset(
-                25,
-                25
-            ),
-            7,
-            "头部"
+    Part.AnchorPoint =
+        Vector2.new(
+            0.5,
+            0.5
         )
 
-        MakeDummyPart(
-            "Torso",
-            UDim2.fromOffset(
-                54,
-                50
-            ),
-            UDim2.fromOffset(
-                43,
-                48
-            ),
-            5,
-            "胸部"
+    Part.Position =
+        Position
+
+    Part.Size =
+        Size
+
+    Part.Rotation =
+        Rotation
+        or
+        0
+
+    Part.BackgroundColor3 =
+        CTX.DummyNormalColor
+
+    Part.BorderSizePixel =
+        0
+
+    Part.AutoButtonColor =
+        false
+
+    Part.Text =
+        ""
+
+    Part.ZIndex =
+        5
+
+    Part.Parent =
+        DummyCharacter
+
+
+    --------------------------------------------------------
+    -- 圆角
+    --------------------------------------------------------
+
+    local Corner =
+        Instance.new(
+            "UICorner"
         )
 
-        MakeDummyPart(
-            "LeftArm",
-            UDim2.fromOffset(
-                37,
-                53
-            ),
-            UDim2.fromOffset(
-                14,
-                47
-            ),
-            4,
-            "胸部"
+    Corner.CornerRadius =
+        UDim.new(
+            0,
+            Radius
+            or
+            4
         )
 
-        MakeDummyPart(
-            "RightArm",
-            UDim2.fromOffset(
-                100,
-                53
-            ),
-            UDim2.fromOffset(
-                14,
-                47
-            ),
-            4,
-            "胸部"
+    Corner.Parent =
+        Part
+
+
+    --------------------------------------------------------
+    -- 描边
+    --------------------------------------------------------
+
+    local Stroke =
+        Instance.new(
+            "UIStroke"
         )
 
-        MakeDummyPart(
-            "LeftLeg",
-            UDim2.fromOffset(
-                56,
-                102
-            ),
-            UDim2.fromOffset(
-                18,
-                43
-            ),
-            4,
-            "根部"
-        )
+    Stroke.Name =
+        "SelectionStroke"
 
-        MakeDummyPart(
-            "RightLeg",
-            UDim2.fromOffset(
-                78,
-                102
-            ),
-            UDim2.fromOffset(
-                18,
-                43
-            ),
-            4,
-            "根部"
-        )
+    Stroke.Color =
+        CTX.DummyStrokeColor
 
-        CTX.HeadDot =
-            Instance.new(
-                "Frame"
-            )
+    Stroke.Thickness =
+        1.2
 
-        CTX.HeadDot.AnchorPoint =
-            Vector2.new(
-                0.5,
-                0.5
-            )
+    Stroke.Transparency =
+        0.12
 
-        CTX.HeadDot.Position =
-            UDim2.fromOffset(
-                75,
-                33
-            )
+    Stroke.Parent =
+        Part
 
-        CTX.HeadDot.Size =
-            UDim2.fromOffset(
-                8,
-                8
-            )
 
-        CTX.HeadDot.BackgroundColor3 =
-            Color3.fromRGB(
-                255,
-                80,
-                90
-            )
+    CTX.DummyParts[
+        Name
+    ] =
+        Part
 
-        CTX.HeadDot.BorderSizePixel =
-            0
 
-        CTX.HeadDot.ZIndex =
-            5
+    CTX.DummyPartTargets[
+        Name
+    ] =
+        AimTarget
 
-        CTX.HeadDot.Parent =
-            DummyArea
 
-        local HeadDotCorner =
-            Instance.new(
-                "UICorner"
-            )
+    --------------------------------------------------------
+    -- 鼠标经过
+    --------------------------------------------------------
 
-        HeadDotCorner.CornerRadius =
-            UDim.new(
-                1,
-                0
-            )
-
-        HeadDotCorner.Parent =
-            CTX.HeadDot
-
-        CTX.CurrentAimLabel =
-            Instance.new(
-                "TextLabel"
-            )
-
-        CTX.CurrentAimLabel.BackgroundTransparency =
-            1
-
-        CTX.CurrentAimLabel.Position =
-            UDim2.fromOffset(
-                0,
-                145
-            )
-
-        CTX.CurrentAimLabel.Size =
-            UDim2.new(
-                1,
-                0,
-                0,
-                18
-            )
-
-        CTX.CurrentAimLabel.Font =
-            Enum.Font.GothamSemibold
-
-        CTX.CurrentAimLabel.TextSize =
-            11
-
-        CTX.CurrentAimLabel.TextColor3 =
-            Color3.fromRGB(
-                255,
-                80,
-                90
-            )
-
-        CTX.CurrentAimLabel.Text =
-            "当前瞄准：头部"
-
-        CTX.CurrentAimLabel.TextXAlignment =
-            Enum.TextXAlignment.Center
-
-        CTX.CurrentAimLabel.ZIndex =
-            6
-
-        CTX.CurrentAimLabel.Parent =
-            DummyArea
-
-        CTX.UpdateDummyAimSelection =
+    Part.MouseEnter:
+        Connect(
             function()
 
-                local Selected =
+                local Current =
                     Library.Options.AimHitbox
                     and
                     Library.Options.AimHitbox.Value
-                    or
-                    "头部"
 
-                for Name,
-                    Part
-                in pairs(
-                    CTX.DummyParts
-                ) do
+                if
+                    Current
+                    ~=
+                    AimTarget
+                then
 
-                    local Target =
-                        CTX.DummyPartTargets[
-                            Name
-                        ]
-
-                    local Stroke =
-                        Part:
-                            FindFirstChild(
-                                "SelectionStroke"
-                            )
-
-                    if Target == Selected then
-
-                        Part.BackgroundColor3 =
-                            CTX.DummySelectedColor
-
-                        if Stroke then
-
-                            Stroke.Color =
-                                Color3.fromRGB(
-                                    255,
-                                    100,
-                                    110
-                                )
-
-                            Stroke.Thickness =
-                                2.2
-
-                            Stroke.Transparency =
-                                0
-                        end
-
-                    else
-
-                        Part.BackgroundColor3 =
-                            CTX.DummyNormalColor
-
-                        if Stroke then
-
-                            Stroke.Color =
-                                CTX.DummyStrokeColor
-
-                            Stroke.Thickness =
-                                1.3
-
-                            Stroke.Transparency =
-                                0.05
-                        end
-                    end
+                    Part.BackgroundColor3 =
+                        CTX.DummyHoverColor
                 end
+            end
+        )
 
-                CTX.CurrentAimLabel.Text =
-                    "当前瞄准："
-                    ..
-                    tostring(
-                        Selected
+
+    Part.MouseLeave:
+        Connect(
+            function()
+
+                local Current =
+                    Library.Options.AimHitbox
+                    and
+                    Library.Options.AimHitbox.Value
+
+                if
+                    Current
+                    ~=
+                    AimTarget
+                then
+
+                    Part.BackgroundColor3 =
+                        CTX.DummyNormalColor
+                end
+            end
+        )
+
+
+    --------------------------------------------------------
+    -- 手机点击 / 电脑点击
+    --------------------------------------------------------
+
+    Part.Activated:
+        Connect(
+            function()
+
+                local Option =
+                    Library.Options.AimHitbox
+
+                if
+                    Option
+                    and
+                    Option.SetValue
+                then
+
+                    Option:
+                        SetValue(
+                            AimTarget
+                        )
+                end
+            end
+        )
+
+
+    return Part
+end
+
+
+--------------------------------------------------------
+-- 头
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "Head",
+
+    UDim2.fromScale(
+        0.5,
+        0.13
+    ),
+
+    UDim2.fromOffset(
+        27,
+        27
+    ),
+
+    9,
+
+    "头部"
+)
+
+
+--------------------------------------------------------
+-- 胸口
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "Torso",
+
+    UDim2.fromScale(
+        0.5,
+        0.43
+    ),
+
+    UDim2.fromOffset(
+        38,
+        43
+    ),
+
+    6,
+
+    "胸部"
+)
+
+
+--------------------------------------------------------
+-- 左手
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "LeftArm",
+
+    UDim2.fromScale(
+        0.25,
+        0.43
+    ),
+
+    UDim2.fromOffset(
+        13,
+        45
+    ),
+
+    5,
+
+    "胸部",
+
+    5
+)
+
+
+--------------------------------------------------------
+-- 右手
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "RightArm",
+
+    UDim2.fromScale(
+        0.75,
+        0.43
+    ),
+
+    UDim2.fromOffset(
+        13,
+        45
+    ),
+
+    5,
+
+    "胸部",
+
+    -5
+)
+
+
+--------------------------------------------------------
+-- 腰 / 根部
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "Root",
+
+    UDim2.fromScale(
+        0.5,
+        0.64
+    ),
+
+    UDim2.fromOffset(
+        30,
+        15
+    ),
+
+    5,
+
+    "根部"
+)
+
+
+--------------------------------------------------------
+-- 左腿
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "LeftLeg",
+
+    UDim2.fromScale(
+        0.39,
+        0.83
+    ),
+
+    UDim2.fromOffset(
+        16,
+        43
+    ),
+
+    5,
+
+    "根部",
+
+    2
+)
+
+
+--------------------------------------------------------
+-- 右腿
+--------------------------------------------------------
+
+MakeDummyPart(
+
+    "RightLeg",
+
+    UDim2.fromScale(
+        0.61,
+        0.83
+    ),
+
+    UDim2.fromOffset(
+        16,
+        43
+    ),
+
+    5,
+
+    "根部",
+
+    -2
+)
+
+
+--------------------------------------------------------
+-- 头部锁定标记
+--------------------------------------------------------
+
+CTX.HeadDot =
+    Instance.new(
+        "Frame"
+    )
+
+CTX.HeadDot.Name =
+    "AimHeadIndicator"
+
+CTX.HeadDot.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0.5
+    )
+
+CTX.HeadDot.Position =
+    UDim2.fromScale(
+        0.5,
+        0.13
+    )
+
+CTX.HeadDot.Size =
+    UDim2.fromOffset(
+        7,
+        7
+    )
+
+CTX.HeadDot.BackgroundColor3 =
+    Color3.fromRGB(
+        255,
+        110,
+        120
+    )
+
+CTX.HeadDot.BorderSizePixel =
+    0
+
+CTX.HeadDot.ZIndex =
+    8
+
+CTX.HeadDot.Parent =
+    DummyCharacter
+
+
+local HeadDotCorner =
+    Instance.new(
+        "UICorner"
+    )
+
+HeadDotCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+HeadDotCorner.Parent =
+    CTX.HeadDot
+
+
+--------------------------------------------------------
+-- 中间准星效果
+--------------------------------------------------------
+
+local HeadDotStroke =
+    Instance.new(
+        "UIStroke"
+    )
+
+HeadDotStroke.Color =
+    Color3.fromRGB(
+        255,
+        150,
+        155
+    )
+
+HeadDotStroke.Thickness =
+    1.3
+
+HeadDotStroke.Transparency =
+    0.05
+
+HeadDotStroke.Parent =
+    CTX.HeadDot
+
+
+--------------------------------------------------------
+-- 当前瞄准文字
+--------------------------------------------------------
+
+CTX.CurrentAimLabel =
+    Instance.new(
+        "TextLabel"
+    )
+
+CTX.CurrentAimLabel.Name =
+    "CurrentAimLabel"
+
+CTX.CurrentAimLabel.BackgroundTransparency =
+    1
+
+CTX.CurrentAimLabel.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0
+    )
+
+CTX.CurrentAimLabel.Position =
+    UDim2.new(
+        0.5,
+        0,
+        1,
+        5
+    )
+
+CTX.CurrentAimLabel.Size =
+    UDim2.new(
+        1,
+        40,
+        0,
+        18
+    )
+
+CTX.CurrentAimLabel.Font =
+    Enum.Font.GothamSemibold
+
+CTX.CurrentAimLabel.TextSize =
+    11
+
+CTX.CurrentAimLabel.TextColor3 =
+    Color3.fromRGB(
+        255,
+        85,
+        98
+    )
+
+CTX.CurrentAimLabel.Text =
+    "当前瞄准：头部"
+
+CTX.CurrentAimLabel.TextXAlignment =
+    Enum.TextXAlignment.Center
+
+CTX.CurrentAimLabel.ZIndex =
+    9
+
+CTX.CurrentAimLabel.Parent =
+    DummyCharacter
+
+
+--------------------------------------------------------
+-- 刷新选择状态
+--------------------------------------------------------
+
+CTX.UpdateDummyAimSelection =
+    function()
+
+        local Selected =
+            Library.Options.AimHitbox
+            and
+            Library.Options.AimHitbox.Value
+            or
+            "头部"
+
+
+        --------------------------------------------------------
+        -- 先恢复全部
+        --------------------------------------------------------
+
+        for Name,
+            Part
+        in pairs(
+            CTX.DummyParts
+        ) do
+
+            local Target =
+                CTX.DummyPartTargets[
+                    Name
+                ]
+
+
+            local Stroke =
+                Part:
+                    FindFirstChild(
+                        "SelectionStroke"
                     )
 
-                CTX.HeadDot.Visible =
-                    Selected == "头部"
-            end
 
-        Library.Options.AimHitbox:
-            OnChanged(
-                function()
+            --------------------------------------------------------
+            -- 最近模式
+            -- 不应该整个小人全部变暗
+            --------------------------------------------------------
 
-                    CTX.UpdateDummyAimSelection()
+            if
+                Selected
+                ==
+                "最近"
+            then
 
+                Part.BackgroundColor3 =
+                    Color3.fromRGB(
+                        125,
+                        26,
+                        34
+                    )
+
+
+                if Stroke then
+
+                    Stroke.Color =
+                        CTX.DummyStrokeColor
+
+                    Stroke.Thickness =
+                        1.4
+
+                    Stroke.Transparency =
+                        0.12
                 end
-            )
 
-        CTX.UpdateDummyAimSelection()
+
+            --------------------------------------------------------
+            -- 正常选择
+            --------------------------------------------------------
+
+            elseif
+                Target
+                ==
+                Selected
+            then
+
+                Part.BackgroundColor3 =
+                    CTX.DummySelectedColor
+
+
+                if Stroke then
+
+                    Stroke.Color =
+                        Color3.fromRGB(
+                            255,
+                            125,
+                            135
+                        )
+
+                    Stroke.Thickness =
+                        2
+
+                    Stroke.Transparency =
+                        0
+                end
+
+            else
+
+                Part.BackgroundColor3 =
+                    CTX.DummyNormalColor
+
+
+                if Stroke then
+
+                    Stroke.Color =
+                        CTX.DummyStrokeColor
+
+                    Stroke.Thickness =
+                        1.2
+
+                    Stroke.Transparency =
+                        0.12
+                end
+            end
+        end
+
+
+        --------------------------------------------------------
+        -- 当前瞄准文字
+        --------------------------------------------------------
+
+        if CTX.CurrentAimLabel then
+
+            CTX.CurrentAimLabel.Text =
+                "当前瞄准："
+                ..
+                tostring(
+                    Selected
+                )
+        end
+
+
+        --------------------------------------------------------
+        -- 只有头部模式显示中心点
+        --------------------------------------------------------
+
+        if CTX.HeadDot then
+
+            CTX.HeadDot.Visible =
+                Selected
+                ==
+                "头部"
+        end
+    end
+
+
+--------------------------------------------------------
+-- 下拉框改变时刷新
+--------------------------------------------------------
+
+if
+    Library.Options.AimHitbox
+then
+
+    Library.Options.AimHitbox:
+        OnChanged(
+            function()
+
+                CTX.UpdateDummyAimSelection()
+
+            end
+        )
+end
+
+
+CTX.UpdateDummyAimSelection()
 
         CTX.PreviewName =
             Instance.new(
@@ -9937,6 +10271,9 @@ CART3R_Module(
 
         CTX.PreviewName.Text =
             "暂无目标"
+
+CTX.PreviewName.ZIndex =
+    10
 
         CTX.PreviewName.Parent =
             DummyArea
