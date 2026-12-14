@@ -30893,7 +30893,6 @@ CART3R_Module(
                         )
                 end
 
-                end
 
                 ------------------------------------------------
                 -- WEATHER ENVIRONMENT
@@ -31150,6 +31149,8 @@ CART3R_Module(
                 end
 
                 CTX.UpdateWorldEffects()
+                
+                end
 
         --------------------------------------------------------
         -- RESTORE
@@ -31450,11 +31451,11 @@ CART3R_Module(
                 1
 
             Part.Size =
-                Vector3.new(
-                    85,
-                    1,
-                    85
-                )
+    Vector3.new(
+        140,
+        2,
+        140
+    )
 
             Part.Parent =
                 workspace
@@ -31550,18 +31551,23 @@ CART3R_Module(
                 )
 
             Rain.Size =
-                NumberSequence.new({
+    NumberSequence.new({
 
-                    NumberSequenceKeypoint.new(
-                        0,
-                        0.12
-                    ),
+        NumberSequenceKeypoint.new(
+            0,
+            0.35
+        ),
 
-                    NumberSequenceKeypoint.new(
-                        1,
-                        0.07
-                    ),
-                })
+        NumberSequenceKeypoint.new(
+            1,
+            0.20
+        ),
+    })
+
+Rain.Squash =
+    NumberSequence.new(
+        6
+    )
 
             Rain.Transparency =
                 NumberSequence.new({
@@ -31668,23 +31674,23 @@ CART3R_Module(
                 )
 
             Snow.Size =
-                NumberSequence.new({
+    NumberSequence.new({
 
-                    NumberSequenceKeypoint.new(
-                        0,
-                        0.16
-                    ),
+        NumberSequenceKeypoint.new(
+            0,
+            0.45
+        ),
 
-                    NumberSequenceKeypoint.new(
-                        0.5,
-                        0.27
-                    ),
+        NumberSequenceKeypoint.new(
+            0.5,
+            0.70
+        ),
 
-                    NumberSequenceKeypoint.new(
-                        1,
-                        0.18
-                    ),
-                })
+        NumberSequenceKeypoint.new(
+            1,
+            0.35
+        ),
+    })
 
             Snow.Transparency =
                 NumberSequence.new({
@@ -31797,23 +31803,23 @@ CART3R_Module(
                 )
 
             Sakura.Size =
-                NumberSequence.new({
+    NumberSequence.new({
 
-                    NumberSequenceKeypoint.new(
-                        0,
-                        0.18
-                    ),
+        NumberSequenceKeypoint.new(
+            0,
+            0.50
+        ),
 
-                    NumberSequenceKeypoint.new(
-                        0.5,
-                        0.28
-                    ),
+        NumberSequenceKeypoint.new(
+            0.5,
+            0.80
+        ),
 
-                    NumberSequenceKeypoint.new(
-                        1,
-                        0.12
-                    ),
-                })
+        NumberSequenceKeypoint.new(
+            1,
+            0.35
+        ),
+    })
 
             Sakura.Transparency =
                 NumberSequence.new({
