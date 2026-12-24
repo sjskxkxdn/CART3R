@@ -6735,12 +6735,20 @@ Music =
         Order = 7,
     }),
 
+Entertainment =
+    Window:AddTab({
+        Name = "娱乐",
+        Icon = "sparkles",
+        Tooltip = "娱乐 / 召唤 / 特效",
+        Order = 8,
+    }),
+
 Misc =
     Window:AddTab({
         Name = "其他",
         Icon = "package",
         Tooltip = "其他",
-        Order = 8,
+        Order = 9,
     }),
 
 Settings =
@@ -6748,7 +6756,7 @@ Settings =
         Name = "设置",
         Icon = "settings",
         Tooltip = "设置",
-        Order = 9,
+        Order = 10,
     }),
         }
 
@@ -6760,6 +6768,7 @@ Settings =
     CTX.Tabs.World,
     CTX.Tabs.Emotes,
     CTX.Tabs.Music,
+    CTX.Tabs.Entertainment,
     CTX.Tabs.Misc,
     CTX.Tabs.Settings,
 }
@@ -32301,6 +32310,2547 @@ end
 
         print(
             "[CART3R] Weather runtime ready"
+        )
+    end
+)
+
+--============================================================
+-- ENTERTAINMENT / EDO TENSEI
+-- 客户端秽土转生
+--============================================================
+
+CART3R_Module(
+    "ENTERTAINMENT EDO TENSEI",
+
+    function()
+
+        local Players =
+            CTX.Players
+
+        local TweenService =
+            CTX.TweenService
+
+        local LocalPlayer =
+            CTX.LocalPlayer
+
+        --------------------------------------------------------
+        -- ASSETS
+        --------------------------------------------------------
+
+        -- 棺材优先使用 Black Magic Coffin
+        -- 如果执行器无法加载，则自动尝试后面的备用素材
+        local COFFIN_ASSETS = {
+            3328979517,         -- Black Magic Coffin Inspire
+            116910334023589,   -- Casket
+            6318376366,        -- Open-source Coffin
+        }
+
+        -- 现成烟雾 VFX
+        local SMOKE_ASSETS = {
+            113520122885639,   -- Hyper Realistic Smoke
+            12778766895,       -- Realistic Smoke Particle
+        }
+
+        --------------------------------------------------------
+        -- IDLE ANIMATIONS
+        --------------------------------------------------------
+
+        local IDLE_ANIMATIONS = {
+            "rbxassetid://507766666",
+            "rbxassetid://507766951",
+            "rbxassetid://616158929",
+        }
+
+        --------------------------------------------------------
+        -- STATE
+        --------------------------------------------------------
+
+        CTX.EdoTenseiState = {
+    Active = false,
+    Folder = nil,
+    Friends = {},
+    Coffins = {},
+    Summons = {},
+    Generation = 0,
+
+    RestoreCasterPose = nil,
+}
+
+        --------------------------------------------------------
+        -- REMOVE SCRIPTS FROM EXTERNAL ASSETS
+        --------------------------------------------------------
+
+        local function SanitizeAsset(Object)
+
+            if not Object then
+                return
+            end
+
+            for _, Descendant in ipairs(
+                Object:GetDescendants()
+            ) do
+
+                if
+                    Descendant:IsA("Script")
+                    or
+                    Descendant:IsA("LocalScript")
+                    or
+                    Descendant:IsA("ModuleScript")
+                then
+
+                    pcall(
+                        function()
+                            Descendant:Destroy()
+                        end
+                    )
+                end
+            end
+        end
+
+        --------------------------------------------------------
+        -- CONVERT TO MODEL
+        --------------------------------------------------------
+
+        local function NormalizeModel(Object)
+
+            if not Object then
+                return nil
+            end
+
+            if Object:IsA("Model") then
+                return Object
+            end
+
+            if Object:IsA("BasePart") then
+
+                local Model =
+                    Instance.new("Model")
+
+                Model.Name =
+                    "CART3R_EdoAsset"
+
+                Object.Parent =
+                    Model
+
+                return Model
+            end
+
+            local Model =
+                Instance.new("Model")
+
+            Model.Name =
+                "CART3R_EdoAsset"
+
+            for _, Child in ipairs(
+                Object:GetChildren()
+            ) do
+
+                Child.Parent =
+                    Model
+            end
+
+            Object:Destroy()
+
+            return Model
+        end
+
+        --------------------------------------------------------
+        -- LOAD CREATOR STORE ASSET
+        --------------------------------------------------------
+
+        local function LoadAssetFromList(AssetList)
+
+            for _, AssetId in ipairs(
+                AssetList
+            ) do
+
+                local Success,
+                    Result =
+                    pcall(
+                        function()
+
+                            return game:GetObjects(
+                                "rbxassetid://"
+                                ..
+                                tostring(
+                                    AssetId
+                                )
+                            )
+
+                        end
+                    )
+
+                if
+                    Success
+                    and
+                    type(Result) == "table"
+                    and
+                    Result[1]
+                then
+
+                    local Object =
+                        Result[1]
+
+                    SanitizeAsset(
+                        Object
+                    )
+
+                    local Model =
+                        NormalizeModel(
+                            Object
+                        )
+
+                    if Model then
+
+                        Model:SetAttribute(
+                            "CART3RAssetId",
+                            AssetId
+                        )
+
+                        return Model
+                    end
+                end
+            end
+
+            return nil
+        end
+
+        --------------------------------------------------------
+        -- PREPARE VISUAL MODEL
+        --------------------------------------------------------
+
+        local function PrepareVisualModel(Model)
+
+            if not Model then
+                return
+            end
+
+            for _, Object in ipairs(
+                Model:GetDescendants()
+            ) do
+
+                if Object:IsA("BasePart") then
+
+                    Object.Anchored =
+                        true
+
+                    Object.CanCollide =
+                        false
+
+                    Object.CanTouch =
+                        false
+
+                    Object.CanQuery =
+                        false
+                end
+            end
+        end
+
+        --------------------------------------------------------
+        -- MODEL TWEEN
+        --------------------------------------------------------
+
+        local function TweenModel(
+            Model,
+            Target,
+            Time,
+            Style,
+            Direction
+        )
+
+            if
+                not Model
+                or
+                not Model.Parent
+            then
+                return
+            end
+
+            local Value =
+                Instance.new(
+                    "CFrameValue"
+                )
+
+            Value.Value =
+                Model:GetPivot()
+
+            local Connection
+
+            Connection =
+                Value:
+                    GetPropertyChangedSignal(
+                        "Value"
+                    ):
+                    Connect(
+                        function()
+
+                            if
+                                Model
+                                and
+                                Model.Parent
+                            then
+
+                                pcall(
+                                    function()
+
+                                        Model:
+                                            PivotTo(
+                                                Value.Value
+                                            )
+                                    end
+                                )
+                            end
+                        end
+                    )
+
+            local Tween =
+                TweenService:
+                    Create(
+                        Value,
+
+                        TweenInfo.new(
+                            Time or 1,
+                            Style
+                                or
+                                Enum.EasingStyle.Quint,
+                            Direction
+                                or
+                                Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Value =
+                                Target
+                        }
+                    )
+
+            Tween:Play()
+
+            Tween.Completed:
+                Connect(
+                    function()
+
+                        if Connection then
+                            Connection:
+                                Disconnect()
+                        end
+
+                        Value:
+                            Destroy()
+                    end
+                )
+
+            return Tween
+        end
+
+        --------------------------------------------------------
+        -- SCALE COFFIN
+        --------------------------------------------------------
+
+        local function ScaleCoffin(Model)
+
+            if not Model then
+                return
+            end
+
+            local Success,
+                Size =
+                pcall(
+                    function()
+
+                        return
+                            Model:
+                                GetExtentsSize()
+                    end
+                )
+
+            if not Success then
+                return
+            end
+
+            local Largest =
+                math.max(
+                    Size.X,
+                    Size.Y,
+                    Size.Z
+                )
+
+            if Largest <= 0 then
+                return
+            end
+
+            local TargetSize =
+                7.5
+
+            local Scale =
+                TargetSize
+                /
+                Largest
+
+            Scale =
+                math.clamp(
+                    Scale,
+                    0.15,
+                    5
+                )
+
+            pcall(
+                function()
+
+                    Model:
+                        ScaleTo(
+                            Scale
+                        )
+                end
+            )
+        end
+
+        --------------------------------------------------------
+        -- SMOKE
+        --------------------------------------------------------
+
+        local function SpawnSmoke(
+            Template,
+            Position
+        )
+
+            if
+                not Template
+                or
+                not CTX.EdoTenseiState.Folder
+            then
+                return
+            end
+
+            local Smoke =
+                Template:
+                    Clone()
+
+            Smoke.Name =
+                "SummoningSmoke"
+
+            Smoke.Parent =
+                CTX.EdoTenseiState.Folder
+
+            PrepareVisualModel(
+                Smoke
+            )
+
+            pcall(
+                function()
+
+                    Smoke:
+                        PivotTo(
+                            Position
+                        )
+                end
+            )
+
+            for _, Object in ipairs(
+                Smoke:GetDescendants()
+            ) do
+
+                if
+                    Object:IsA(
+                        "ParticleEmitter"
+                    )
+                then
+
+                    Object.Enabled =
+                        true
+
+                    pcall(
+                        function()
+
+                            Object:
+                                Emit(
+                                    math.max(
+                                        Object.Rate,
+                                        35
+                                    )
+                                )
+                        end
+                    )
+                end
+            end
+
+            task.delay(
+                2.2,
+
+                function()
+
+                    if
+                        Smoke
+                        and
+                        Smoke.Parent
+                    then
+
+                        for _, Object in ipairs(
+                            Smoke:
+                                GetDescendants()
+                        ) do
+
+                            if
+                                Object:IsA(
+                                    "ParticleEmitter"
+                                )
+                            then
+
+                                Object.Enabled =
+                                    false
+                            end
+                        end
+                    end
+                end
+            )
+
+            task.delay(
+                5,
+
+                function()
+
+                    if Smoke then
+                        pcall(
+                            function()
+                                Smoke:
+                                    Destroy()
+                            end
+                        )
+                    end
+                end
+            )
+        end
+
+        --------------------------------------------------------
+        -- GET FRIENDS
+        --------------------------------------------------------
+
+        local function GetRandomFriends()
+
+            local Friends =
+                {}
+
+            local Success,
+                Pages =
+                pcall(
+                    function()
+
+                        return Players:
+                            GetFriendsAsync(
+                                LocalPlayer.UserId
+                            )
+                    end
+                )
+
+            if
+                not Success
+                or
+                not Pages
+            then
+
+                return Friends
+            end
+
+            repeat
+
+                local Current =
+                    Pages:
+                        GetCurrentPage()
+
+                for _, Friend in ipairs(
+                    Current
+                ) do
+
+                    if
+                        Friend.Id
+                        and
+                        tonumber(
+                            Friend.Id
+                        )
+                    then
+
+                        table.insert(
+                            Friends,
+
+                            {
+                                UserId =
+                                    tonumber(
+                                        Friend.Id
+                                    ),
+
+                                Username =
+                                    Friend.Username
+                                    or
+                                    Friend.DisplayName
+                                    or
+                                    "Friend",
+
+                                DisplayName =
+                                    Friend.DisplayName
+                                    or
+                                    Friend.Username
+                                    or
+                                    "Friend",
+                            }
+                        )
+                    end
+                end
+
+                if
+                    Pages.IsFinished
+                    or
+                    #Friends >= 80
+                then
+                    break
+                end
+
+                local AdvanceSuccess =
+                    pcall(
+                        function()
+
+                            Pages:
+                                AdvanceToNextPageAsync()
+                        end
+                    )
+
+                if not AdvanceSuccess then
+                    break
+                end
+
+            until false
+
+            ----------------------------------------------------
+            -- SHUFFLE
+            ----------------------------------------------------
+
+            for Index =
+                #Friends,
+                2,
+                -1
+            do
+
+                local RandomIndex =
+                    math.random(
+                        1,
+                        Index
+                    )
+
+                Friends[Index],
+                Friends[RandomIndex] =
+                    Friends[RandomIndex],
+                    Friends[Index]
+            end
+
+            local Result =
+                {}
+
+            for Index =
+                1,
+                math.min(
+                    4,
+                    #Friends
+                )
+            do
+
+                table.insert(
+                    Result,
+                    Friends[Index]
+                )
+            end
+
+            return Result
+        end
+
+        --------------------------------------------------------
+        -- CREATE FRIEND AVATAR
+        --------------------------------------------------------
+
+        local function CreateFriendAvatar(
+            Friend
+        )
+
+            local Description
+
+            local DescriptionSuccess =
+                pcall(
+                    function()
+
+                        Description =
+                            Players:
+                                GetHumanoidDescriptionFromUserIdAsync(
+                                    Friend.UserId
+                                )
+                    end
+                )
+
+            if
+                not DescriptionSuccess
+                or
+                not Description
+            then
+
+                return nil
+            end
+
+            local Character
+
+            local Success =
+                pcall(
+                    function()
+
+                        Character =
+                            Players:
+                                CreateHumanoidModelFromDescriptionAsync(
+                                    Description,
+                                    Enum.HumanoidRigType.R15,
+                                    Enum.AssetTypeVerification.Default
+                                )
+                    end
+                )
+
+            ----------------------------------------------------
+            -- COMPATIBILITY FALLBACK
+            ----------------------------------------------------
+
+            if
+                not Success
+                or
+                not Character
+            then
+
+                pcall(
+                    function()
+
+                        Character =
+                            Players:
+                                CreateHumanoidModelFromDescription(
+                                    Description,
+                                    Enum.HumanoidRigType.R15
+                                )
+                    end
+                )
+            end
+
+            if not Character then
+                return nil
+            end
+
+            Character.Name =
+                "Edo_"
+                ..
+                tostring(
+                    Friend.Username
+                )
+
+            ----------------------------------------------------
+            -- CLIENT VISUAL ONLY
+            ----------------------------------------------------
+
+            for _, Object in ipairs(
+                Character:GetDescendants()
+            ) do
+
+                if Object:IsA("BasePart") then
+
+                    Object.Anchored =
+                        true
+
+                    Object.CanCollide =
+                        false
+
+                    Object.CanTouch =
+                        false
+
+                    Object.CanQuery =
+                        false
+                end
+            end
+
+            local Humanoid =
+                Character:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            if Humanoid then
+
+                Humanoid.DisplayDistanceType =
+                    Enum.HumanoidDisplayDistanceType.None
+
+                Humanoid.AutoRotate =
+                    false
+            end
+
+            return Character
+        end
+
+        --------------------------------------------------------
+        -- RANDOM IDLE
+        --------------------------------------------------------
+
+        local function PlayRandomIdle(
+            Character
+        )
+
+            if not Character then
+                return
+            end
+
+            local Humanoid =
+                Character:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            if not Humanoid then
+                return
+            end
+
+            local Animator =
+                Humanoid:
+                    FindFirstChildOfClass(
+                        "Animator"
+                    )
+
+            if not Animator then
+
+                Animator =
+                    Instance.new(
+                        "Animator"
+                    )
+
+                Animator.Parent =
+                    Humanoid
+            end
+
+            local Animation =
+                Instance.new(
+                    "Animation"
+                )
+
+            Animation.AnimationId =
+                IDLE_ANIMATIONS[
+                    math.random(
+                        1,
+                        #IDLE_ANIMATIONS
+                    )
+                ]
+
+            local Success,
+                Track =
+                pcall(
+                    function()
+
+                        return Animator:
+                            LoadAnimation(
+                                Animation
+                            )
+                    end
+                )
+
+            if
+                Success
+                and
+                Track
+            then
+
+                Track.Looped =
+                    true
+
+                Track.Priority =
+                    Enum.AnimationPriority.Idle
+
+                Track:
+                    Play(
+                        0.35
+                    )
+            else
+
+                Animation:
+                    Destroy()
+            end
+        end
+
+        --------------------------------------------------------
+        -- FIND COFFIN DOOR / LID
+        --------------------------------------------------------
+
+        local function FindCoffinDoorParts(
+            Coffin
+        )
+
+            local Result =
+                {}
+
+            local Keywords = {
+                "door",
+                "lid",
+                "cover",
+                "top",
+                "front",
+                "gate",
+            }
+
+            for _, Object in ipairs(
+                Coffin:GetDescendants()
+            ) do
+
+                if Object:IsA("BasePart") then
+
+                    local LowerName =
+                        string.lower(
+                            Object.Name
+                        )
+
+                    for _, Keyword in ipairs(
+                        Keywords
+                    ) do
+
+                        if
+                            string.find(
+                                LowerName,
+                                Keyword,
+                                1,
+                                true
+                            )
+                        then
+
+                            table.insert(
+                                Result,
+                                Object
+                            )
+
+                            break
+                        end
+                    end
+                end
+            end
+
+            ----------------------------------------------------
+            -- 模型作者没给 lid/door 命名时：
+            -- 直接从现成棺材模型的零件里找靠前的大块
+            -- 不创建任何新的棺材几何体
+            ----------------------------------------------------
+
+            if #Result == 0 then
+
+                local Parts =
+                    {}
+
+                for _, Object in ipairs(
+                    Coffin:GetDescendants()
+                ) do
+
+                    if Object:IsA("BasePart") then
+
+                        table.insert(
+                            Parts,
+                            Object
+                        )
+                    end
+                end
+
+                table.sort(
+                    Parts,
+
+                    function(A, B)
+
+                        local AVolume =
+                            A.Size.X
+                            *
+                            A.Size.Y
+                            *
+                            A.Size.Z
+
+                        local BVolume =
+                            B.Size.X
+                            *
+                            B.Size.Y
+                            *
+                            B.Size.Z
+
+                        return
+                            AVolume
+                            >
+                            BVolume
+                    end
+                )
+
+                if Parts[1] then
+                    table.insert(
+                        Result,
+                        Parts[1]
+                    )
+                end
+            end
+
+            return Result
+        end
+
+        --------------------------------------------------------
+        -- BLOW DOOR OFF
+        --------------------------------------------------------
+
+        local function BlastCoffinDoor(
+            Coffin,
+            Direction
+        )
+
+            local DoorParts =
+                FindCoffinDoorParts(
+                    Coffin
+                )
+
+            for Index,
+                Part
+            in ipairs(
+                DoorParts
+            ) do
+
+                if
+                    Index > 4
+                then
+                    break
+                end
+
+                pcall(
+                    function()
+
+                        Part.Anchored =
+                            false
+
+                        Part.CanCollide =
+                            false
+
+                        Part.AssemblyLinearVelocity =
+                            (
+                                Direction
+                                *
+                                math.random(
+                                    30,
+                                    45
+                                )
+                            )
+                            +
+                            Vector3.new(
+                                math.random(
+                                    -8,
+                                    8
+                                ),
+                                math.random(
+                                    25,
+                                    38
+                                ),
+                                math.random(
+                                    -5,
+                                    5
+                                )
+                            )
+
+                        Part.AssemblyAngularVelocity =
+                            Vector3.new(
+                                math.random(
+                                    -10,
+                                    10
+                                ),
+                                math.random(
+                                    -12,
+                                    12
+                                ),
+                                math.random(
+                                    -10,
+                                    10
+                                )
+                            )
+                    end
+                )
+
+                task.delay(
+                    4,
+
+                    function()
+
+                        if Part then
+                            pcall(
+                                function()
+                                    Part:
+                                        Destroy()
+                                end
+                            )
+                        end
+                    end
+                )
+            end
+        end
+
+        --------------------------------------------------------
+        -- CLEANUP
+        --------------------------------------------------------
+
+        CTX.ClearEdoTensei =
+            function()
+            
+            if
+    CTX.EdoTenseiState.RestoreCasterPose
+then
+
+    pcall(
+        CTX.EdoTenseiState.RestoreCasterPose
+    )
+
+    CTX.EdoTenseiState.RestoreCasterPose =
+        nil
+end
+
+                CTX.EdoTenseiState.Generation +=
+                    1
+
+                CTX.EdoTenseiState.Active =
+                    false
+
+                if
+                    CTX.EdoTenseiState.Folder
+                then
+
+                    pcall(
+                        function()
+
+                            CTX.EdoTenseiState.Folder:
+                                Destroy()
+                        end
+                    )
+                end
+
+                CTX.EdoTenseiState.Folder =
+                    nil
+
+                CTX.EdoTenseiState.Coffins =
+                    {}
+
+                CTX.EdoTenseiState.Summons =
+                    {}
+
+                CTX.EdoTenseiState.Friends =
+                    {}
+            end
+
+--------------------------------------------------------
+        -- CASTER SUMMONING POSE
+        -- 下蹲 + 单手按地召唤动作
+        --------------------------------------------------------
+
+        local function PlayEdoCasterPose(Character)
+
+            if not Character then
+                return function() end
+            end
+
+            local Humanoid =
+                Character:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            local Root =
+                Character:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+
+            if
+                not Humanoid
+                or
+                not Root
+            then
+                return function() end
+            end
+
+            ----------------------------------------------------
+            -- 暂时停止原来的角色动画
+            ----------------------------------------------------
+
+            local Animator =
+                Humanoid:
+                    FindFirstChildOfClass(
+                        "Animator"
+                    )
+
+            local OldAnimate =
+                Character:
+                    FindFirstChild(
+                        "Animate"
+                    )
+
+            local AnimateWasDisabled =
+                nil
+
+            if OldAnimate then
+
+                pcall(
+                    function()
+
+                        AnimateWasDisabled =
+                            OldAnimate.Disabled
+
+                        OldAnimate.Disabled =
+                            true
+                    end
+                )
+            end
+
+            if Animator then
+
+                pcall(
+                    function()
+
+                        for _, Track in ipairs(
+                            Animator:
+                                GetPlayingAnimationTracks()
+                        ) do
+
+                            Track:
+                                Stop(
+                                    0.12
+                                )
+                        end
+                    end
+                )
+            end
+
+            ----------------------------------------------------
+            -- 固定施术者，防止动作期间滑走
+            ----------------------------------------------------
+
+            local OldAnchored =
+    Root.Anchored
+
+local OldAutoRotate =
+    Humanoid.AutoRotate
+
+Root.Anchored =
+    true
+
+Humanoid.AutoRotate =
+    false
+
+            ----------------------------------------------------
+            -- 找关节
+            ----------------------------------------------------
+
+            local Joints =
+                {}
+
+            for _, Object in ipairs(
+                Character:
+                    GetDescendants()
+            ) do
+
+                if Object:IsA("Motor6D") then
+
+                    Joints[
+                        Object.Name
+                    ] =
+                        Object
+                end
+            end
+
+            ----------------------------------------------------
+            -- 保存原始 Transform
+            ----------------------------------------------------
+
+            local Original =
+                {}
+
+            for Name, Joint in pairs(
+                Joints
+            ) do
+
+                Original[Joint] =
+                    Joint.Transform
+            end
+
+            ----------------------------------------------------
+            -- 关节 Tween
+            ----------------------------------------------------
+
+            local function PoseJoint(
+                Name,
+                Target,
+                Time
+            )
+
+                local Joint =
+                    Joints[
+                        Name
+                    ]
+
+                if not Joint then
+                    return
+                end
+
+                local Tween =
+                    TweenService:
+                        Create(
+                            Joint,
+
+                            TweenInfo.new(
+                                Time or 0.3,
+                                Enum.EasingStyle.Quart,
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                Transform =
+                                    Target
+                            }
+                        )
+
+                Tween:
+                    Play()
+
+                return Tween
+            end
+
+            ----------------------------------------------------
+            -- 判断 R6 / R15
+            ----------------------------------------------------
+
+            local IsR15 =
+                Humanoid.RigType
+                ==
+                Enum.HumanoidRigType.R15
+
+            ----------------------------------------------------
+            -- 第一阶段：迅速下蹲
+            ----------------------------------------------------
+
+            if IsR15 then
+
+                -- 身体向前压
+                PoseJoint(
+                    "Waist",
+
+                    CFrame.new(
+                        0,
+                        -0.12,
+                        0.18
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(
+                            -38
+                        ),
+                        0,
+                        math.rad(
+                            -4
+                        )
+                    ),
+
+                    0.32
+                )
+
+                -- 左腿蹲下
+                PoseJoint(
+                    "LeftHip",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -42
+                        ),
+                        math.rad(
+                            4
+                        ),
+                        math.rad(
+                            -12
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "LeftKnee",
+
+                    CFrame.Angles(
+                        math.rad(
+                            76
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.32
+                )
+
+                -- 右腿压低
+                PoseJoint(
+                    "RightHip",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -68
+                        ),
+                        math.rad(
+                            -5
+                        ),
+                        math.rad(
+                            8
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "RightKnee",
+
+                    CFrame.Angles(
+                        math.rad(
+                            98
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.32
+                )
+
+                ------------------------------------------------
+                -- 左手向后保持平衡
+                ------------------------------------------------
+
+                PoseJoint(
+                    "LeftShoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            18
+                        ),
+                        0,
+                        math.rad(
+                            -32
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "LeftElbow",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -28
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.32
+                )
+
+                ------------------------------------------------
+                -- 右手准备往地上压
+                ------------------------------------------------
+
+                PoseJoint(
+                    "RightShoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -72
+                        ),
+                        math.rad(
+                            -8
+                        ),
+                        math.rad(
+                            22
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "RightElbow",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -58
+                        ),
+                        0,
+                        math.rad(
+                            5
+                        )
+                    ),
+
+                    0.32
+                )
+
+            else
+
+                ------------------------------------------------
+                -- R6
+                ------------------------------------------------
+
+                PoseJoint(
+                    "RootJoint",
+
+                    CFrame.new(
+                        0,
+                        -0.55,
+                        0.2
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(
+                            -28
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "Left Hip",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -40
+                        ),
+                        0,
+                        math.rad(
+                            -18
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "Right Hip",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -72
+                        ),
+                        0,
+                        math.rad(
+                            14
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "Left Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            20
+                        ),
+                        0,
+                        math.rad(
+                            -40
+                        )
+                    ),
+
+                    0.32
+                )
+
+                PoseJoint(
+                    "Right Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -105
+                        ),
+                        math.rad(
+                            -10
+                        ),
+                        math.rad(
+                            28
+                        )
+                    ),
+
+                    0.32
+                )
+            end
+
+            task.wait(
+                0.34
+            )
+
+            ----------------------------------------------------
+            -- 第二阶段：猛地把右手拍向地面
+            ----------------------------------------------------
+
+            if IsR15 then
+
+                PoseJoint(
+                    "Waist",
+
+                    CFrame.new(
+                        0,
+                        -0.18,
+                        0.28
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(
+                            -52
+                        ),
+                        math.rad(
+                            4
+                        ),
+                        math.rad(
+                            -7
+                        )
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "RightShoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -118
+                        ),
+                        math.rad(
+                            -8
+                        ),
+                        math.rad(
+                            24
+                        )
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "RightElbow",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -18
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "RightWrist",
+
+                    CFrame.Angles(
+                        math.rad(
+                            72
+                        ),
+                        0,
+                        math.rad(
+                            6
+                        )
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "Neck",
+
+                    CFrame.Angles(
+                        math.rad(
+                            18
+                        ),
+                        0,
+                        math.rad(
+                            3
+                        )
+                    ),
+
+                    0.18
+                )
+
+            else
+
+                PoseJoint(
+                    "RootJoint",
+
+                    CFrame.new(
+                        0,
+                        -0.75,
+                        0.34
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(
+                            -42
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "Right Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(
+                            -138
+                        ),
+                        math.rad(
+                            -8
+                        ),
+                        math.rad(
+                            26
+                        )
+                    ),
+
+                    0.18
+                )
+
+                PoseJoint(
+                    "Neck",
+
+                    CFrame.Angles(
+                        math.rad(
+                            18
+                        ),
+                        0,
+                        0
+                    ),
+
+                    0.18
+                )
+            end
+
+            task.wait(
+                0.2
+            )
+
+            ----------------------------------------------------
+            -- 手按地保持
+            ----------------------------------------------------
+
+            task.wait(
+                0.75
+            )
+
+            ----------------------------------------------------
+            -- 返回函数
+            -- 棺材升起来以后调用
+            ----------------------------------------------------
+
+            return function()
+
+                ------------------------------------------------
+                -- 恢复所有关节
+                ------------------------------------------------
+
+                for Joint, Transform in pairs(
+                    Original
+                ) do
+
+                    if
+                        Joint
+                        and
+                        Joint.Parent
+                    then
+
+                        TweenService:
+                            Create(
+                                Joint,
+
+                                TweenInfo.new(
+                                    0.38,
+                                    Enum.EasingStyle.Quart,
+                                    Enum.EasingDirection.Out
+                                ),
+
+                                {
+                                    Transform =
+                                        Transform
+                                }
+                            ):
+                            Play()
+                    end
+                end
+
+                task.wait(
+                    0.4
+                )
+
+                ------------------------------------------------
+                -- 恢复角色控制
+                ------------------------------------------------
+
+                if
+                    Root
+                    and
+                    Root.Parent
+                then
+
+                    Root.Anchored =
+                        OldAnchored
+                end
+
+                if
+                    Humanoid
+                    and
+                    Humanoid.Parent
+                then
+
+                    Humanoid.AutoRotate =
+    OldAutoRotate
+                end
+
+                if OldAnimate then
+
+                    pcall(
+                        function()
+
+                            OldAnimate.Disabled =
+                                AnimateWasDisabled
+                                or
+                                false
+                        end
+                    )
+                end
+            end
+        end
+
+        --------------------------------------------------------
+        -- SUMMON
+        --------------------------------------------------------
+
+        CTX.StartEdoTensei =
+            function()
+
+                if
+                    CTX.EdoTenseiState.Active
+                then
+
+                    CTX.Notify(
+                        "秽土转生",
+                        "秽土转生已经发动",
+                        "sparkles",
+                        3
+                    )
+
+                    return
+                end
+
+                local Character =
+                    LocalPlayer.Character
+
+                local Root =
+                    Character
+                    and
+                    Character:
+                        FindFirstChild(
+                            "HumanoidRootPart"
+                        )
+
+                if not Root then
+
+                    CTX.Notify(
+                        "秽土转生",
+                        "找不到当前角色",
+                        "triangle-alert",
+                        4
+                    )
+
+                    return
+                end
+
+                CTX.EdoTenseiState.Active =
+                    true
+
+                CTX.EdoTenseiState.Generation +=
+                    1
+
+                local MyGeneration =
+                    CTX.EdoTenseiState.Generation
+
+                ------------------------------------------------
+                -- LOAD FRIENDS
+                ------------------------------------------------
+
+                CTX.Notify(
+                    "秽土转生",
+                    "正在寻找祭品……",
+                    "users",
+                    2
+                )
+
+                local Friends =
+                    GetRandomFriends()
+
+                if #Friends == 0 then
+
+                    CTX.EdoTenseiState.Active =
+                        false
+
+                    CTX.Notify(
+                        "秽土转生",
+                        "好友列表读取失败或没有可用好友",
+                        "triangle-alert",
+                        5
+                    )
+
+                    return
+                end
+
+                CTX.EdoTenseiState.Friends =
+                    Friends
+
+                ------------------------------------------------
+                -- LOAD ASSETS
+                ------------------------------------------------
+
+                local CoffinTemplate =
+                    LoadAssetFromList(
+                        COFFIN_ASSETS
+                    )
+
+                if not CoffinTemplate then
+
+                    CTX.EdoTenseiState.Active =
+                        false
+
+                    CTX.Notify(
+                        "秽土转生",
+                        "棺材素材加载失败",
+                        "triangle-alert",
+                        5
+                    )
+
+                    return
+                end
+
+                ScaleCoffin(
+                    CoffinTemplate
+                )
+
+                PrepareVisualModel(
+                    CoffinTemplate
+                )
+
+                local SmokeTemplate =
+                    LoadAssetFromList(
+                        SMOKE_ASSETS
+                    )
+
+                if SmokeTemplate then
+
+                    PrepareVisualModel(
+                        SmokeTemplate
+                    )
+                end
+
+                ------------------------------------------------
+                -- FOLDER
+                ------------------------------------------------
+
+                local Folder =
+                    Instance.new(
+                        "Folder"
+                    )
+
+                Folder.Name =
+                    "CART3R_EDO_TENSEI"
+
+                Folder.Parent =
+                    workspace
+
+                CTX.EdoTenseiState.Folder =
+    Folder
+
+------------------------------------------------
+-- CASTER SUMMONING POSE
+-- 施术者下蹲按地
+------------------------------------------------
+
+local RestoreCasterPose =
+    PlayEdoCasterPose(
+        Character
+    )
+
+CTX.EdoTenseiState.RestoreCasterPose =
+    RestoreCasterPose
+
+------------------------------------------------
+-- FORMATION
+------------------------------------------------
+
+local Count =
+                    math.min(
+                        4,
+                        #Friends
+                    )
+
+                local Spacing =
+                    5.5
+
+                local StartX =
+                    -(
+                        Count - 1
+                    )
+                    *
+                    Spacing
+                    /
+                    2
+
+                local BaseCF =
+                    Root.CFrame
+                    *
+                    CFrame.new(
+                        0,
+                        0,
+                        -12
+                    )
+
+                ------------------------------------------------
+                -- SUMMON EACH COFFIN
+                ------------------------------------------------
+
+                for Index =
+                    1,
+                    Count
+                do
+
+                    if
+                        MyGeneration
+                        ~=
+                        CTX.EdoTenseiState.Generation
+                    then
+                        break
+                    end
+
+                    local X =
+                        StartX
+                        +
+                        (
+                            Index - 1
+                        )
+                        *
+                        Spacing
+
+                    local FinalCF =
+                        BaseCF
+                        *
+                        CFrame.new(
+                            X,
+                            0,
+                            0
+                        )
+
+                    ------------------------------------------------
+                    -- Coffin clone
+                    ------------------------------------------------
+
+                    local Coffin =
+                        CoffinTemplate:
+                            Clone()
+
+                    Coffin.Name =
+                        "EdoCoffin_"
+                        ..
+                        tostring(
+                            Index
+                        )
+
+                    Coffin.Parent =
+                        Folder
+
+                    PrepareVisualModel(
+                        Coffin
+                    )
+
+                    local UndergroundCF =
+                        FinalCF
+                        *
+                        CFrame.new(
+                            0,
+                            -7,
+                            0
+                        )
+
+                    Coffin:
+                        PivotTo(
+                            UndergroundCF
+                        )
+
+                    table.insert(
+                        CTX.EdoTenseiState.Coffins,
+                        Coffin
+                    )
+
+                    ------------------------------------------------
+                    -- Smoke burst
+                    ------------------------------------------------
+
+                    if SmokeTemplate then
+
+                        SpawnSmoke(
+                            SmokeTemplate,
+                            FinalCF
+                            *
+                            CFrame.new(
+                                0,
+                                -2.5,
+                                0
+                            )
+                        )
+                    end
+
+                    ------------------------------------------------
+                    -- Rise
+                    ------------------------------------------------
+
+                    TweenModel(
+                        Coffin,
+                        FinalCF,
+                        1.15,
+                        Enum.EasingStyle.Back,
+                        Enum.EasingDirection.Out
+                    )
+
+                    task.wait(
+                        0.15
+                    )
+                end
+
+                CoffinTemplate:
+                    Destroy()
+
+                if SmokeTemplate then
+                    SmokeTemplate:
+                        Destroy()
+                end
+
+                ------------------------------------------------
+-- WAIT FOR ALL COFFINS
+------------------------------------------------
+
+task.wait(
+    0.85
+)
+
+------------------------------------------------
+-- 施术者从通灵姿势起身
+------------------------------------------------
+
+if RestoreCasterPose then
+
+    task.spawn(
+        function()
+
+            pcall(
+                RestoreCasterPose
+            )
+
+            if
+                CTX.EdoTenseiState.RestoreCasterPose
+                ==
+                RestoreCasterPose
+            then
+
+                CTX.EdoTenseiState.RestoreCasterPose =
+                    nil
+            end
+
+        end
+    )
+end
+
+task.wait(
+    0.5
+)
+
+                ------------------------------------------------
+                -- CREATE FRIENDS INSIDE COFFINS
+                ------------------------------------------------
+
+                local SummonData =
+                    {}
+
+                for Index =
+                    1,
+                    Count
+                do
+
+                    local Friend =
+                        Friends[Index]
+
+                    local Coffin =
+                        CTX.EdoTenseiState.Coffins[
+                            Index
+                        ]
+
+                    if
+                        Friend
+                        and
+                        Coffin
+                    then
+
+                        local Avatar =
+                            CreateFriendAvatar(
+                                Friend
+                            )
+
+                        if Avatar then
+
+                            Avatar.Parent =
+                                Folder
+
+                            local CoffinCF =
+                                Coffin:
+                                    GetPivot()
+
+                            local InsideCF =
+                                CoffinCF
+                                *
+                                CFrame.new(
+                                    0,
+                                    -0.5,
+                                    0.8
+                                )
+
+                            Avatar:
+                                PivotTo(
+                                    InsideCF
+                                )
+
+                            table.insert(
+                                CTX.EdoTenseiState.Summons,
+                                Avatar
+                            )
+
+                            SummonData[Index] = {
+                                Character =
+                                    Avatar,
+
+                                Coffin =
+                                    Coffin,
+
+                                InsideCF =
+                                    InsideCF,
+
+                                FinalCF =
+                                    CoffinCF
+                                    *
+                                    CFrame.new(
+                                        0,
+                                        -0.5,
+                                        -4
+                                    ),
+
+                                Friend =
+                                    Friend,
+                            }
+                        end
+                    end
+                end
+
+                ------------------------------------------------
+                -- IMPACT SMOKE
+                ------------------------------------------------
+
+                local ImpactSmokeTemplate =
+                    LoadAssetFromList(
+                        SMOKE_ASSETS
+                    )
+
+                if ImpactSmokeTemplate then
+
+                    PrepareVisualModel(
+                        ImpactSmokeTemplate
+                    )
+
+                    for Index =
+                        1,
+                        Count
+                    do
+
+                        local Coffin =
+                            CTX.EdoTenseiState.Coffins[
+                                Index
+                            ]
+
+                        if Coffin then
+
+                            SpawnSmoke(
+                                ImpactSmokeTemplate,
+                                Coffin:
+                                    GetPivot()
+                            )
+                        end
+                    end
+
+                    ImpactSmokeTemplate:
+                        Destroy()
+                end
+
+                ------------------------------------------------
+                -- DOORS EXPLODE
+                ------------------------------------------------
+
+                task.wait(
+                    0.35
+                )
+
+                local BlastDirection =
+                    -Root.CFrame.LookVector
+
+                for Index =
+                    1,
+                    Count
+                do
+
+                    local Coffin =
+                        CTX.EdoTenseiState.Coffins[
+                            Index
+                        ]
+
+                    if Coffin then
+
+                        BlastCoffinDoor(
+                            Coffin,
+                            BlastDirection
+                        )
+                    end
+                end
+
+                ------------------------------------------------
+                -- FRIENDS WALK OUT
+                ------------------------------------------------
+
+                task.wait(
+                    0.4
+                )
+
+                for Index =
+                    1,
+                    Count
+                do
+
+                    local Data =
+                        SummonData[
+                            Index
+                        ]
+
+                    if
+                        Data
+                        and
+                        Data.Character
+                    then
+
+                        TweenModel(
+                            Data.Character,
+                            Data.FinalCF,
+                            1.25,
+                            Enum.EasingStyle.Sine,
+                            Enum.EasingDirection.InOut
+                        )
+
+                        task.delay(
+                            1.2,
+
+                            function()
+
+                                if
+                                    Data.Character
+                                    and
+                                    Data.Character.Parent
+                                then
+
+                                    PlayRandomIdle(
+                                        Data.Character
+                                    )
+                                end
+                            end
+                        )
+
+                        task.wait(
+                            0.12
+                        )
+                    end
+                end
+
+                ------------------------------------------------
+                -- DONE
+                ------------------------------------------------
+
+                task.wait(
+                    1.3
+                )
+
+                if
+                    MyGeneration
+                    ==
+                    CTX.EdoTenseiState.Generation
+                then
+
+                    CTX.Notify(
+                        "秽土转生",
+                        tostring(
+                            Count
+                        )
+                        ..
+                        " 名好友已被秽土转生",
+                        "sparkles",
+                        4
+                    )
+                end
+            end
+
+        --------------------------------------------------------
+        -- UI
+        --------------------------------------------------------
+
+        local EntertainmentLeft =
+            CTX.Tabs.Entertainment:
+                AddGroupbox({
+
+                    Side =
+                        "Left",
+
+                    Name =
+                        "秽土转生",
+
+                    Description =
+                        "EDO TENSEI",
+
+                    IconName =
+                        "sparkles",
+                })
+
+        local EntertainmentRight =
+            CTX.Tabs.Entertainment:
+                AddGroupbox({
+
+                    Side =
+                        "Right",
+
+                    Name =
+                        "召唤控制",
+
+                    Description =
+                        "SUMMON",
+
+                    IconName =
+                        "users",
+                })
+
+        --------------------------------------------------------
+        -- SUMMON BUTTON
+        --------------------------------------------------------
+
+        EntertainmentLeft:
+            AddButton({
+
+                Text =
+                    "发动秽土转生",
+
+                Icon =
+                    "sparkles",
+
+                Func =
+                    function()
+
+                        task.spawn(
+                            function()
+
+                                local Success,
+                                    ErrorMessage =
+                                    xpcall(
+                                        CTX.StartEdoTensei,
+                                        debug.traceback
+                                    )
+
+                                if not Success then
+
+                                    CTX.EdoTenseiState.Active =
+                                        false
+
+                                    warn(
+                                        "[CART3R EDO TENSEI]\n"
+                                        ..
+                                        tostring(
+                                            ErrorMessage
+                                        )
+                                    )
+
+                                    CTX.Notify(
+                                        "秽土转生",
+                                        "发动失败，查看执行器控制台",
+                                        "triangle-alert",
+                                        5
+                                    )
+                                end
+                            end
+                        )
+                    end,
+            })
+
+        --------------------------------------------------------
+        -- CLEAR BUTTON
+        --------------------------------------------------------
+
+        EntertainmentLeft:
+            AddButton({
+
+                Text =
+                    "解除秽土转生",
+
+                Icon =
+                    "trash-2",
+
+                Func =
+                    function()
+
+                        CTX.ClearEdoTensei()
+
+                        CTX.Notify(
+                            "秽土转生",
+                            "所有召唤物已清除",
+                            "trash-2",
+                            3
+                        )
+                    end,
+            })
+
+        --------------------------------------------------------
+        -- INFORMATION
+        --------------------------------------------------------
+
+        EntertainmentRight:
+            AddLabel(
+                "客户端娱乐效果"
+            )
+
+        EntertainmentRight:
+            AddLabel(
+                "随机抽取最多 4 名 Roblox 好友"
+            )
+
+        EntertainmentRight:
+            AddLabel(
+                "棺材 / 烟雾均使用外部 3D / VFX 素材"
+            )
+
+        print(
+            "[CART3R] Edo Tensei entertainment ready"
         )
     end
 )
