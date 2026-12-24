@@ -34017,15 +34017,14 @@ CART3R_Module(
         --------------------------------------------------------
 
         local function FaceCoffinDoorToward(
-            Coffin,
-            TargetDirection
-        )
+    Coffin,
+    TargetDirection
+)
 
-            local Door =
-    FindBestCoffinDoor(
-        Coffin,
-        TowardPosition
-    )
+    local Door =
+        FindBestCoffinDoor(
+            Coffin
+        )
 
             if
                 not Door
@@ -34574,14 +34573,23 @@ end
                     Motor.Transform
             end
 
-            local HoldTargets =
-                {}
+local HoldTargets =
+    {}
 
-            ------------------------------------------------
-                -- R6
-                ------------------------------------------------
+------------------------------------------------
+-- R6 / R15
+------------------------------------------------
 
-                local function SetTarget(
+local OriginalRootCF =
+    Root.CFrame
+
+if R6 then
+
+    ------------------------------------------------
+    -- R6
+    ------------------------------------------------
+
+    local function SetTarget(
                     Name,
                     Offset
                 )
@@ -34614,9 +34622,6 @@ end
                 -- 这次不再靠 RootJoint 把身体“挪下去”
                 -- 直接把 HumanoidRootPart 整体降低
                 ------------------------------------------------
-
-                local OriginalRootCF =
-                    Root.CFrame
 
                 local CrouchRootCF =
                     OriginalRootCF
@@ -34923,16 +34928,18 @@ end
                         ):
                         Play()
                 end
-
+                
                 task.wait(
-                    0.18
-                )
+    0.18
+)
 
-                ------------------------------------------------
-                -- R15
-                ------------------------------------------------
+else
 
-                local Targets = {
+    ------------------------------------------------
+    -- R15
+    ------------------------------------------------
+
+    local Targets = {
                     Waist =
                         CFrame.new(
                             0,
@@ -35134,24 +35141,24 @@ end
                         nil
                 end
 
-TweenService:
-    Create(
-        Root,
+if R6 then
 
-        TweenInfo.new(
-            0.32,
-            Enum.EasingStyle.Quart,
-            Enum.EasingDirection.Out
-        ),
+    TweenService:
+        Create(
+            Root,
 
-        {
-            CFrame =
-                OriginalRootCF
-        }
-    ):
-    Play()
+            TweenInfo.new(
+                0.32,
+                Enum.EasingStyle.Quart,
+                Enum.EasingDirection.Out
+            ),
 
-                if R6 then
+            {
+                CFrame =
+                    OriginalRootCF
+            }
+        ):
+        Play()
 
                     for Motor, C0 in pairs(
                         OriginalC0
