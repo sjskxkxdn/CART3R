@@ -33691,370 +33691,334 @@ CART3R_Module(
                 return nil
             end
 
+            ----------------------------------------------------
+            -- 棺材中心
+            ----------------------------------------------------
+
             local CoffinCF =
                 Coffin:
                     GetPivot()
 
-            local Candidates =
+            local Parts =
                 {}
 
+            ----------------------------------------------------
+            -- 第一步：
+            -- 收集棺材里的主要板件
+            ----------------------------------------------------
+
             for _, Part in ipairs(
-                Coffin:
-                    GetDescendants()
+                Coffin:GetDescendants()
             ) do
 
                 if Part:IsA("BasePart") then
-
-                    local Lower =
-                        string.lower(
-                            Part.Name
-                        )
-
-                    ------------------------------------------------
-                    -- 明显的主体/底部/顶部排除
-                    ------------------------------------------------
-
-                    if
-                        string.find(
-                            Lower,
-                            "bottom",
-                            1,
-                            true
-                        )
-                        or
-                        string.find(
-                            Lower,
-                            "base",
-                            1,
-                            true
-                        )
-                        or
-                        string.find(
-                            Lower,
-                            "floor",
-                            1,
-                            true
-                        )
-                    then
-
-                        continue
-                    end
 
                     local Size =
                         Part.Size
 
                     ------------------------------------------------
-                    -- 找出这个零件最薄的是哪个轴
+                    -- 计算这个零件最大的表面积
                     ------------------------------------------------
 
-                    local ThinSize =
-                        Size.X
+                    local AreaXY =
+                        Size.X * Size.Y
 
-                    local ThinNormal =
-                        Part.CFrame.RightVector
+                    local AreaXZ =
+                        Size.X * Size.Z
+
+                    local AreaYZ =
+                        Size.Y * Size.Z
 
                     local Area =
-                        Size.Y
-                        *
-                        Size.Z
-
-                    if Size.Y < ThinSize then
-
-                        ThinSize =
-                            Size.Y
-
-                        ThinNormal =
-                            Part.CFrame.UpVector
-
-                        Area =
-                            Size.X
-                            *
-                            Size.Z
-                    end
-
-                    if Size.Z < ThinSize then
-
-                        ThinSize =
-                            Size.Z
-
-                        ThinNormal =
-                            Part.CFrame.LookVector
-
-                        Area =
-                            Size.X
-                            *
-                            Size.Y
-                    end
-
-                    ------------------------------------------------
-                    -- 关键：
-                    --
-                    -- 顶板的“薄方向”通常朝上/朝下。
-                    -- 门板的“薄方向”应该基本水平。
-                    --
-                    -- 所以 ThinNormal.Y 太大的直接排除。
-                    ------------------------------------------------
-
-                    if
-                        math.abs(
-                            ThinNormal.Y
-                        )
-                        >
-                        0.65
-                    then
-
-                        continue
-                    end
-
-                    ------------------------------------------------
-                    -- 太小的装饰零件不要
-                    ------------------------------------------------
-
-                    if Area < 1 then
-                        continue
-                    end
-
-                    local Score =
-                        0
-
-------------------------------------------------
-                    -- 带“柱”字 / 正面贴图的板 = 真正棺材门
-                    ------------------------------------------------
-
-                    local HasFrontMark =
-                        false
-
-                    if
-                        string.find(
-                            Part.Name,
-                            "柱",
-                            1,
-                            true
-                        )
-                    then
-
-                        HasFrontMark =
-                            true
-                    end
-
-                    for _, Child in ipairs(
-                        Part:GetDescendants()
-                    ) do
-
-                        if
-    Child:IsA("Decal")
-    or
-    Child:IsA("Texture")
-then
-
-    local ChildName =
-        string.lower(
-            Child.Name
-        )
-
-    ------------------------------------------------
-    -- 只有明显属于正面标记的贴图才优先
-    -- 普通木纹 Texture 不直接算门
-    ------------------------------------------------
-
-    if
-        string.find(
-            ChildName,
-            "柱",
-            1,
-            true
-        )
-        or
-        string.find(
-            ChildName,
-            "front",
-            1,
-            true
-        )
-        or
-        string.find(
-            ChildName,
-            "door",
-            1,
-            true
-        )
-        or
-        string.find(
-            ChildName,
-            "mark",
-            1,
-            true
-        )
-    then
-
-        HasFrontMark =
-            true
-    end
-end
-                    end
-
-                    if HasFrontMark then
-
-                        Score +=
-                            10000
-                    end
-
-                    ------------------------------------------------
-                    -- 名字如果明确写门，强力加分
-                    ------------------------------------------------
-
-                    if
-                        string.find(
-                            Lower,
-                            "door",
-                            1,
-                            true
-                        )
-                    then
-
-                        Score += 500
-                    end
-
-                    if
-                        string.find(
-                            Lower,
-                            "lid",
-                            1,
-                            true
-                        )
-                    then
-
-                        Score += 400
-                    end
-
-                    if
-                        string.find(
-                            Lower,
-                            "front",
-                            1,
-                            true
-                        )
-                    then
-
-                        Score += 350
-                    end
-
-                    if
-                        string.find(
-                            Lower,
-                            "cover",
-                            1,
-                            true
-                        )
-                    then
-
-                        Score += 250
-                    end
-
-                    ------------------------------------------------
-                    -- 面积越大越像整块棺材门
-                    ------------------------------------------------
-
-                    Score +=
-                        Area
-                        *
-                        8
-
-                    ------------------------------------------------
-                    -- 越薄越像门板
-                    ------------------------------------------------
-
-                    local Largest =
                         math.max(
-                            Size.X,
-                            Size.Y,
-                            Size.Z
+                            AreaXY,
+                            AreaXZ,
+                            AreaYZ
                         )
 
-                    local ThinRatio =
-                        Largest
-                        /
-                        math.max(
-                            ThinSize,
-                            0.01
+                    ------------------------------------------------
+                    -- 太小的装饰不要
+                    ------------------------------------------------
+
+                    if Area >= 1 then
+
+                        table.insert(
+                            Parts,
+                            Part
                         )
-
-                    Score +=
-                        ThinRatio
-                        *
-                        12
-
-                    ------------------------------------------------
-                    -- 门应该位于棺材外围，
-                    -- 不是正中心的小装饰。
-                    ------------------------------------------------
-
-                    local LocalPosition =
-                        CoffinCF:
-                            PointToObjectSpace(
-                                Part.Position
-                            )
-
-                    local HorizontalDistance =
-                        Vector2.new(
-                            LocalPosition.X,
-                            LocalPosition.Z
-                        ).Magnitude
-
-                    Score +=
-                        HorizontalDistance
-                        *
-                        15
-
-                    table.insert(
-                        Candidates,
-
-                        {
-                            Part =
-                                Part,
-
-                            Score =
-                                Score,
-
-                            ThinNormal =
-                                ThinNormal,
-                        }
-                    )
+                    end
                 end
             end
 
-            table.sort(
-                Candidates,
+            ----------------------------------------------------
+            -- 零件太少就没法判断
+            ----------------------------------------------------
 
-                function(A, B)
+            if #Parts < 2 then
+                return nil
+            end
 
-                    return
-                        A.Score
-                        >
-                        B.Score
+            ----------------------------------------------------
+            -- 第二步：
+            -- 找出“旧算法一直认错的背板”
+            --
+            -- 既然之前每次都稳定认到背板，
+            -- 那我们就利用这一点。
+            ----------------------------------------------------
+
+            local BackPart =
+                nil
+
+            local BackScore =
+                -math.huge
+
+            for _, Part in ipairs(
+                Parts
+            ) do
+
+                local Size =
+                    Part.Size
+
+                ------------------------------------------------
+                -- 零件在棺材局部空间的位置
+                ------------------------------------------------
+
+                local LocalPosition =
+                    CoffinCF:
+                        PointToObjectSpace(
+                            Part.Position
+                        )
+
+                ------------------------------------------------
+                -- 算这个零件是不是“薄板”
+                ------------------------------------------------
+
+                local Smallest =
+                    math.min(
+                        Size.X,
+                        Size.Y,
+                        Size.Z
+                    )
+
+                local Largest =
+                    math.max(
+                        Size.X,
+                        Size.Y,
+                        Size.Z
+                    )
+
+                local ThinRatio =
+                    Largest
+                    /
+                    math.max(
+                        Smallest,
+                        0.01
+                    )
+
+                ------------------------------------------------
+                -- 算它离棺材中心有多远
+                ------------------------------------------------
+
+                local HorizontalDistance =
+                    Vector2.new(
+                        LocalPosition.X,
+                        LocalPosition.Z
+                    ).Magnitude
+
+                ------------------------------------------------
+                -- 又薄、又离中心远的大板
+                -- 就很像前后盖板
+                ------------------------------------------------
+
+                local Score =
+                    ThinRatio
+                    *
+                    15
+                    +
+                    HorizontalDistance
+                    *
+                    20
+
+                if Score > BackScore then
+
+                    BackScore =
+                        Score
+
+                    BackPart =
+                        Part
                 end
-            )
+            end
 
-            if Candidates[1] then
+            ----------------------------------------------------
+            -- 没找到背板
+            ----------------------------------------------------
 
-                print(
-                    "[CART3R EDO] Confirmed Door:",
-                    Candidates[1].Part.Name,
-                    "Score:",
-                    Candidates[1].Score
+            if not BackPart then
+                return nil
+            end
+
+            ----------------------------------------------------
+            -- 第三步：
+            -- 计算“棺材中心 → 背板”的方向
+            ----------------------------------------------------
+
+            local BackDirection =
+                BackPart.Position
+                -
+                CoffinCF.Position
+
+            ----------------------------------------------------
+            -- 不要 Y，只看水平面
+            ----------------------------------------------------
+
+            BackDirection =
+                Vector3.new(
+                    BackDirection.X,
+                    0,
+                    BackDirection.Z
                 )
 
-                return
-                    Candidates[1].Part
+            if
+                BackDirection.Magnitude
+                <
+                0.05
+            then
+
+                return nil
             end
 
-            warn(
-                "[CART3R EDO] "
-                ..
-                "Unable to identify coffin door"
-            )
+            BackDirection =
+                BackDirection.Unit
 
-            return nil
+            ----------------------------------------------------
+            -- 第四步：
+            -- 真正的门就在背板正对面
+            --
+            -- 也就是：
+            -- DoorDirection = -BackDirection
+            ----------------------------------------------------
+
+            local WantedDoorDirection =
+                -BackDirection
+
+            local Door =
+                nil
+
+            local DoorScore =
+                -math.huge
+
+            ----------------------------------------------------
+            -- 第五步：
+            -- 在其他板件里找最接近背板正对面的那一块
+            ----------------------------------------------------
+
+            for _, Part in ipairs(
+                Parts
+            ) do
+
+                ------------------------------------------------
+                -- 背板自己不要
+                ------------------------------------------------
+
+                if Part ~= BackPart then
+
+                    local Direction =
+                        Part.Position
+                        -
+                        CoffinCF.Position
+
+                    Direction =
+                        Vector3.new(
+                            Direction.X,
+                            0,
+                            Direction.Z
+                        )
+
+                    if
+                        Direction.Magnitude
+                        >
+                        0.05
+                    then
+
+                        Direction =
+                            Direction.Unit
+
+                        ------------------------------------------------
+                        -- Dot 越接近 1，
+                        -- 说明越接近背板正对面
+                        ------------------------------------------------
+
+                        local DirectionScore =
+                            Direction:
+                                Dot(
+                                    WantedDoorDirection
+                                )
+
+                        local Size =
+                            Part.Size
+
+                        local Area =
+                            math.max(
+                                Size.X * Size.Y,
+                                Size.X * Size.Z,
+                                Size.Y * Size.Z
+                            )
+
+                        ------------------------------------------------
+                        -- 方向最重要，面积其次
+                        ------------------------------------------------
+
+                        local Score =
+                            DirectionScore
+                            *
+                            1000
+                            +
+                            Area
+                            *
+                            5
+
+                        if Score > DoorScore then
+
+                            DoorScore =
+                                Score
+
+                            Door =
+                                Part
+                        end
+                    end
+                end
+            end
+
+            ----------------------------------------------------
+            -- 调试输出
+            ----------------------------------------------------
+
+            if Door then
+
+                print(
+                    "[CART3R EDO] 背板:",
+                    BackPart:GetFullName()
+                )
+
+                print(
+                    "[CART3R EDO] 真正棺材门:",
+                    Door:GetFullName()
+                )
+
+                print(
+                    "[CART3R EDO] DoorScore:",
+                    DoorScore
+                )
+            else
+
+                warn(
+                    "[CART3R EDO] "
+                    ..
+                    "没有找到背板正对面的门"
+                )
+            end
+
+            return Door
         end
 
         --------------------------------------------------------
