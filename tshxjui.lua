@@ -33172,43 +33172,52 @@ CART3R_Module(
         end
 
         --------------------------------------------------------
-        -- FIND COFFIN DOOR / LID
+        -- FIND REAL COFFIN DOOR
         --------------------------------------------------------
 
-        local function FindCoffinDoorParts(
-            Coffin
-        )
+        local function FindCoffinDoorParts(Coffin)
 
             local Result =
                 {}
 
-            local Keywords = {
+            if not Coffin then
+                return Result
+            end
+
+            ----------------------------------------------------
+            -- 第一优先级：
+            -- 模型作者明确命名的门
+            ----------------------------------------------------
+
+            local StrongKeywords = {
                 "door",
                 "lid",
                 "cover",
-                "top",
                 "front",
+                "coffin door",
+                "coffin lid",
                 "gate",
             }
 
             for _, Object in ipairs(
-                Coffin:GetDescendants()
+                Coffin:
+                    GetDescendants()
             ) do
 
                 if Object:IsA("BasePart") then
 
-                    local LowerName =
+                    local Name =
                         string.lower(
                             Object.Name
                         )
 
                     for _, Keyword in ipairs(
-                        Keywords
+                        StrongKeywords
                     ) do
 
                         if
                             string.find(
-                                LowerName,
+                                Name,
                                 Keyword,
                                 1,
                                 true
@@ -33227,68 +33236,238 @@ CART3R_Module(
             end
 
             ----------------------------------------------------
-            -- 模型作者没给 lid/door 命名时：
-            -- 直接从现成棺材模型的零件里找靠前的大块
-            -- 不创建任何新的棺材几何体
+            -- 已经找到明确门板
             ----------------------------------------------------
 
-            if #Result == 0 then
+            if #Result > 0 then
+                return Result
+            end
 
-                local Parts =
-                    {}
+            ----------------------------------------------------
+            -- 没命名：
+            -- 从模型零件里找最像正面盖板的零件
+            --
+            -- 不再像旧版一样直接取最大零件，
+            -- 防止把整个棺材主体炸飞
+            ----------------------------------------------------
 
-                for _, Object in ipairs(
-                    Coffin:GetDescendants()
-                ) do
+            local CoffinCF =
+                Coffin:
+                    GetPivot()
 
-                    if Object:IsA("BasePart") then
+            local Candidates =
+                {}
+
+            for _, Part in ipairs(
+                Coffin:
+                    GetDescendants()
+            ) do
+
+                if Part:IsA("BasePart") then
+
+                    local Size =
+                        Part.Size
+
+                    local Volume =
+                        Size.X
+                        *
+                        Size.Y
+                        *
+                        Size.Z
+
+                    ------------------------------------------------
+                    -- 转到棺材本地空间
+                    ------------------------------------------------
+
+                    local LocalCF =
+                        CoffinCF:
+                            ToObjectSpace(
+                                Part.CFrame
+                            )
+
+                    local Position =
+                        LocalCF.Position
+
+                    ------------------------------------------------
+                    -- 火影棺材门通常：
+                    -- 高
+                    -- 宽
+                    -- 但比较薄
+                    ------------------------------------------------
+
+                    local Thickness =
+                        math.min(
+                            Size.X,
+                            Size.Y,
+                            Size.Z
+                        )
+
+                    local Largest =
+                        math.max(
+                            Size.X,
+                            Size.Y,
+                            Size.Z
+                        )
+
+                    local ThinRatio =
+                        Largest
+                        /
+                        math.max(
+                            Thickness,
+                            0.01
+                        )
+
+                    if
+                        ThinRatio >= 2.2
+                        and
+                        Volume > 0.5
+                    then
 
                         table.insert(
-                            Parts,
-                            Object
+                            Candidates,
+
+                            {
+                                Part =
+                                    Part,
+
+                                Score =
+                                    ThinRatio
+                                    +
+                                    math.abs(
+                                        Position.Z
+                                    )
+                                    *
+                                    0.15
+                            }
                         )
                     end
                 end
+            end
 
-                table.sort(
-                    Parts,
+            table.sort(
+                Candidates,
 
-                    function(A, B)
+                function(A, B)
 
-                        local AVolume =
-                            A.Size.X
-                            *
-                            A.Size.Y
-                            *
-                            A.Size.Z
-
-                        local BVolume =
-                            B.Size.X
-                            *
-                            B.Size.Y
-                            *
-                            B.Size.Z
-
-                        return
-                            AVolume
-                            >
-                            BVolume
-                    end
-                )
-
-                if Parts[1] then
-                    table.insert(
-                        Result,
-                        Parts[1]
-                    )
+                    return
+                        A.Score
+                        >
+                        B.Score
                 end
+            )
+
+            ----------------------------------------------------
+            -- 最多取一个主要门板
+            ----------------------------------------------------
+
+            if
+                Candidates[1]
+                and
+                Candidates[1].Part
+            then
+
+                table.insert(
+                    Result,
+                    Candidates[1].Part
+                )
             end
 
             return Result
         end
 
         --------------------------------------------------------
-        -- BLOW DOOR OFF
+        -- REMOVE WELDS FROM DOOR
+        --------------------------------------------------------
+
+        local function DetachCoffinDoor(
+            Coffin,
+            Door
+        )
+
+            if
+                not Coffin
+                or
+                not Door
+            then
+                return
+            end
+
+            ----------------------------------------------------
+            -- 很多 Creator Store 模型的门虽然 Anchored，
+            -- 但仍然有 Weld / WeldConstraint。
+            -- 旧版本只 Unanchor，所以门根本飞不出去。
+            ----------------------------------------------------
+
+            for _, Object in ipairs(
+                Coffin:
+                    GetDescendants()
+            ) do
+
+                if Object:IsA(
+                    "WeldConstraint"
+                ) then
+
+                    if
+                        Object.Part0 == Door
+                        or
+                        Object.Part1 == Door
+                    then
+
+                        pcall(
+                            function()
+
+                                Object:
+                                    Destroy()
+                            end
+                        )
+                    end
+
+                elseif
+                    Object:IsA("Weld")
+                    or
+                    Object:IsA("ManualWeld")
+                then
+
+                    if
+                        Object.Part0 == Door
+                        or
+                        Object.Part1 == Door
+                    then
+
+                        pcall(
+                            function()
+
+                                Object:
+                                    Destroy()
+                            end
+                        )
+                    end
+
+                elseif
+                    Object:IsA("Motor6D")
+                then
+
+                    if
+                        Object.Part0 == Door
+                        or
+                        Object.Part1 == Door
+                    then
+
+                        pcall(
+                            function()
+
+                                Object:
+                                    Destroy()
+                            end
+                        )
+                    end
+                end
+            end
+        end
+
+        --------------------------------------------------------
+        -- BLOW COFFIN DOOR OFF
+        -- 直接炸飞
         --------------------------------------------------------
 
         local function BlastCoffinDoor(
@@ -33296,90 +33475,205 @@ CART3R_Module(
             Direction
         )
 
+            if not Coffin then
+                return
+            end
+
             local DoorParts =
                 FindCoffinDoorParts(
                     Coffin
                 )
 
-            for Index,
-                Part
-            in ipairs(
+            ----------------------------------------------------
+            -- 没找到独立门板就不乱炸主体
+            ----------------------------------------------------
+
+            if #DoorParts == 0 then
+
+                warn(
+                    "[CART3R EDO] "
+                    ..
+                    "找不到独立棺材门板："
+                    ..
+                    tostring(
+                        Coffin.Name
+                    )
+                )
+
+                return
+            end
+
+            ----------------------------------------------------
+            -- 标准化方向
+            ----------------------------------------------------
+
+            if
+                typeof(Direction)
+                ~=
+                "Vector3"
+                or
+                Direction.Magnitude
+                < 0.01
+            then
+
+                Direction =
+                    Vector3.new(
+                        0,
+                        0,
+                        -1
+                    )
+            else
+
+                Direction =
+                    Direction.Unit
+            end
+
+            ----------------------------------------------------
+            -- 门直接爆飞
+            ----------------------------------------------------
+
+            for Index, Door in ipairs(
                 DoorParts
             ) do
 
-                if
-                    Index > 4
-                then
+                if Index > 2 then
                     break
                 end
 
-                pcall(
-                    function()
+                if
+                    Door
+                    and
+                    Door.Parent
+                then
 
-                        Part.Anchored =
-                            false
+                    ------------------------------------------------
+                    -- 先解除所有焊接
+                    ------------------------------------------------
 
-                        Part.CanCollide =
-                            false
+                    DetachCoffinDoor(
+                        Coffin,
+                        Door
+                    )
 
-                        Part.AssemblyLinearVelocity =
-                            (
+                    ------------------------------------------------
+                    -- 解除固定
+                    ------------------------------------------------
+
+                    Door.Anchored =
+                        false
+
+                    Door.CanCollide =
+                        false
+
+                    Door.CanTouch =
+                        false
+
+                    ------------------------------------------------
+                    -- 清空旧速度
+                    ------------------------------------------------
+
+                    Door.AssemblyLinearVelocity =
+                        Vector3.zero
+
+                    Door.AssemblyAngularVelocity =
+                        Vector3.zero
+
+                    ------------------------------------------------
+                    -- 下一帧再炸
+                    -- 避免 Weld 刚销毁物理状态还没刷新
+                    ------------------------------------------------
+
+                    task.defer(
+                        function()
+
+                            if
+                                not Door
+                                or
+                                not Door.Parent
+                            then
+                                return
+                            end
+
+                            ------------------------------------------------
+                            -- 猛地向施术者方向飞出去
+                            -- 同时向上弹起
+                            ------------------------------------------------
+
+                            Door.AssemblyLinearVelocity =
                                 Direction
                                 *
                                 math.random(
-                                    30,
-                                    45
+                                    48,
+                                    62
                                 )
-                            )
-                            +
-                            Vector3.new(
-                                math.random(
-                                    -8,
-                                    8
-                                ),
-                                math.random(
-                                    25,
-                                    38
-                                ),
-                                math.random(
-                                    -5,
-                                    5
+                                +
+                                Vector3.new(
+                                    math.random(
+                                        -5,
+                                        5
+                                    ),
+
+                                    math.random(
+                                        22,
+                                        30
+                                    ),
+
+                                    math.random(
+                                        -4,
+                                        4
+                                    )
                                 )
-                            )
 
-                        Part.AssemblyAngularVelocity =
-                            Vector3.new(
-                                math.random(
-                                    -10,
-                                    10
-                                ),
-                                math.random(
-                                    -12,
-                                    12
-                                ),
-                                math.random(
-                                    -10,
-                                    10
+                            ------------------------------------------------
+                            -- 快速翻滚
+                            ------------------------------------------------
+
+                            Door.AssemblyAngularVelocity =
+                                Vector3.new(
+                                    math.random(
+                                        -16,
+                                        16
+                                    ),
+
+                                    math.random(
+                                        -14,
+                                        14
+                                    ),
+
+                                    math.random(
+                                        -20,
+                                        20
+                                    )
                                 )
-                            )
-                    end
-                )
-
-                task.delay(
-                    4,
-
-                    function()
-
-                        if Part then
-                            pcall(
-                                function()
-                                    Part:
-                                        Destroy()
-                                end
-                            )
                         end
-                    end
-                )
+                    )
+
+                    ------------------------------------------------
+                    -- 门飞出去后过几秒消失
+                    ------------------------------------------------
+
+                    task.delay(
+                        5,
+
+                        function()
+
+                            if
+                                Door
+                                and
+                                Door.Parent
+                            then
+
+                                pcall(
+                                    function()
+
+                                        Door:
+                                            Destroy()
+                                    end
+                                )
+                            end
+                        end
+                    )
+                end
             end
         end
 
@@ -33439,6 +33733,11 @@ end
         -- 下蹲 + 单手按地召唤动作
         --------------------------------------------------------
 
+        --------------------------------------------------------
+        -- CASTER SUMMONING POSE
+        -- R6/R15 下蹲单手拍地
+        --------------------------------------------------------
+
         local function PlayEdoCasterPose(Character)
 
             if not Character then
@@ -33466,14 +33765,27 @@ end
             end
 
             ----------------------------------------------------
-            -- 暂时停止原来的角色动画
+            -- 保存角色原状态
             ----------------------------------------------------
 
-            local Animator =
-                Humanoid:
-                    FindFirstChildOfClass(
-                        "Animator"
-                    )
+            local OldAnchored =
+                Root.Anchored
+
+            local OldAutoRotate =
+                Humanoid.AutoRotate
+
+            local OldWalkSpeed =
+                Humanoid.WalkSpeed
+
+            local OldJumpPower =
+                Humanoid.JumpPower
+
+            local OldJumpHeight =
+                Humanoid.JumpHeight
+
+            ----------------------------------------------------
+            -- 关闭 Roblox 默认 Animate
+            ----------------------------------------------------
 
             local OldAnimate =
                 Character:
@@ -33498,6 +33810,16 @@ end
                 )
             end
 
+            ----------------------------------------------------
+            -- 停掉正在播放的动作
+            ----------------------------------------------------
+
+            local Animator =
+                Humanoid:
+                    FindFirstChildOfClass(
+                        "Animator"
+                    )
+
             if Animator then
 
                 pcall(
@@ -33510,7 +33832,7 @@ end
 
                             Track:
                                 Stop(
-                                    0.12
+                                    0.08
                                 )
                         end
                     end
@@ -33518,23 +33840,34 @@ end
             end
 
             ----------------------------------------------------
-            -- 固定施术者，防止动作期间滑走
+            -- 锁住人物
             ----------------------------------------------------
 
-            local OldAnchored =
-    Root.Anchored
+            Root.Anchored =
+                true
 
-local OldAutoRotate =
-    Humanoid.AutoRotate
+            Humanoid.AutoRotate =
+                false
 
-Root.Anchored =
-    true
+            Humanoid.WalkSpeed =
+                0
 
-Humanoid.AutoRotate =
-    false
+            pcall(
+                function()
+                    Humanoid.JumpPower =
+                        0
+                end
+            )
+
+            pcall(
+                function()
+                    Humanoid.JumpHeight =
+                        0
+                end
+            )
 
             ----------------------------------------------------
-            -- 找关节
+            -- 找全部 Motor6D
             ----------------------------------------------------
 
             local Joints =
@@ -33555,28 +33888,105 @@ Humanoid.AutoRotate =
             end
 
             ----------------------------------------------------
-            -- 保存原始 Transform
+            -- 保存原始状态
             ----------------------------------------------------
 
-            local Original =
+            local OriginalC0 =
                 {}
 
-            for Name, Joint in pairs(
+            local OriginalTransform =
+                {}
+
+            for _, Joint in pairs(
                 Joints
             ) do
 
-                Original[Joint] =
+                OriginalC0[
+                    Joint
+                ] =
+                    Joint.C0
+
+                OriginalTransform[
+                    Joint
+                ] =
                     Joint.Transform
             end
 
+            local IsR15 =
+                Humanoid.RigType
+                ==
+                Enum.HumanoidRigType.R15
+
             ----------------------------------------------------
-            -- 关节 Tween
+            -- R6 专用
+            --
+            -- 关键修复：
+            -- 不再使用 Transform
+            -- R6 直接修改 C0
+            -- 避免被 Animator 每帧覆盖
             ----------------------------------------------------
 
-            local function PoseJoint(
+            local function TweenR6(
                 Name,
-                Target,
-                Time
+                Offset,
+                Duration
+            )
+
+                local Joint =
+                    Joints[
+                        Name
+                    ]
+
+                if
+                    not Joint
+                    or
+                    not OriginalC0[
+                        Joint
+                    ]
+                then
+
+                    return
+                end
+
+                local Tween =
+                    TweenService:
+                        Create(
+                            Joint,
+
+                            TweenInfo.new(
+                                Duration
+                                or
+                                0.25,
+
+                                Enum.EasingStyle.Quart,
+
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                C0 =
+                                    OriginalC0[
+                                        Joint
+                                    ]
+                                    *
+                                    Offset
+                            }
+                        )
+
+                Tween:
+                    Play()
+
+                return Tween
+            end
+
+            ----------------------------------------------------
+            -- R15 专用
+            ----------------------------------------------------
+
+            local function TweenR15(
+                Name,
+                Transform,
+                Duration
             )
 
                 local Joint =
@@ -33594,14 +34004,18 @@ Humanoid.AutoRotate =
                             Joint,
 
                             TweenInfo.new(
-                                Time or 0.3,
+                                Duration
+                                or
+                                0.25,
+
                                 Enum.EasingStyle.Quart,
+
                                 Enum.EasingDirection.Out
                             ),
 
                             {
                                 Transform =
-                                    Target
+                                    Transform
                             }
                         )
 
@@ -33612,22 +34026,137 @@ Humanoid.AutoRotate =
             end
 
             ----------------------------------------------------
-            -- 判断 R6 / R15
+            -- 第一阶段
+            -- 身体快速压低
             ----------------------------------------------------
 
-            local IsR15 =
-                Humanoid.RigType
-                ==
-                Enum.HumanoidRigType.R15
+            if not IsR15 then
 
-            ----------------------------------------------------
-            -- 第一阶段：迅速下蹲
-            ----------------------------------------------------
+                ------------------------------------------------
+                -- R6
+                --
+                -- R6 没膝关节，所以通过：
+                -- RootJoint + 两条腿 + 肩膀
+                -- 模拟单膝压低
+                ------------------------------------------------
 
-            if IsR15 then
+                TweenR6(
+                    "RootJoint",
 
-                -- 身体向前压
-                PoseJoint(
+                    CFrame.new(
+                        0,
+                        -0.75,
+                        0.15
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-25),
+                        0,
+                        math.rad(-3)
+                    ),
+
+                    0.28
+                )
+
+                ------------------------------------------------
+                -- 左腿撑住
+                ------------------------------------------------
+
+                TweenR6(
+                    "Left Hip",
+
+                    CFrame.new(
+                        0,
+                        0.08,
+                        0
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-25),
+                        0,
+                        math.rad(-18)
+                    ),
+
+                    0.28
+                )
+
+                ------------------------------------------------
+                -- 右腿压低
+                ------------------------------------------------
+
+                TweenR6(
+                    "Right Hip",
+
+                    CFrame.new(
+                        0,
+                        0.12,
+                        0
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-62),
+                        0,
+                        math.rad(14)
+                    ),
+
+                    0.28
+                )
+
+                ------------------------------------------------
+                -- 左手往后张开维持平衡
+                ------------------------------------------------
+
+                TweenR6(
+                    "Left Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(16),
+                        math.rad(-10),
+                        math.rad(-42)
+                    ),
+
+                    0.28
+                )
+
+                ------------------------------------------------
+                -- 右手先抬起准备拍地
+                ------------------------------------------------
+
+                TweenR6(
+                    "Right Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(-72),
+                        math.rad(-8),
+                        math.rad(30)
+                    ),
+
+                    0.28
+                )
+
+                ------------------------------------------------
+                -- 头稍微抬起
+                ------------------------------------------------
+
+                TweenR6(
+                    "Neck",
+
+                    CFrame.Angles(
+                        math.rad(12),
+                        0,
+                        math.rad(2)
+                    ),
+
+                    0.28
+                )
+
+            else
+
+                ------------------------------------------------
+                -- R15
+                ------------------------------------------------
+
+                TweenR15(
                     "Waist",
 
                     CFrame.new(
@@ -33637,260 +34166,252 @@ Humanoid.AutoRotate =
                     )
                     *
                     CFrame.Angles(
-                        math.rad(
-                            -38
-                        ),
+                        math.rad(-38),
                         0,
-                        math.rad(
-                            -4
-                        )
+                        math.rad(-4)
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                -- 左腿蹲下
-                PoseJoint(
+                TweenR15(
                     "LeftHip",
 
                     CFrame.Angles(
-                        math.rad(
-                            -42
-                        ),
-                        math.rad(
-                            4
-                        ),
-                        math.rad(
-                            -12
-                        )
+                        math.rad(-42),
+                        math.rad(4),
+                        math.rad(-12)
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                PoseJoint(
+                TweenR15(
                     "LeftKnee",
 
                     CFrame.Angles(
-                        math.rad(
-                            76
-                        ),
+                        math.rad(76),
                         0,
                         0
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                -- 右腿压低
-                PoseJoint(
+                TweenR15(
                     "RightHip",
 
                     CFrame.Angles(
-                        math.rad(
-                            -68
-                        ),
-                        math.rad(
-                            -5
-                        ),
-                        math.rad(
-                            8
-                        )
+                        math.rad(-68),
+                        math.rad(-5),
+                        math.rad(8)
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                PoseJoint(
+                TweenR15(
                     "RightKnee",
 
                     CFrame.Angles(
-                        math.rad(
-                            98
-                        ),
+                        math.rad(98),
                         0,
                         0
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                ------------------------------------------------
-                -- 左手向后保持平衡
-                ------------------------------------------------
-
-                PoseJoint(
+                TweenR15(
                     "LeftShoulder",
 
                     CFrame.Angles(
-                        math.rad(
-                            18
-                        ),
+                        math.rad(18),
                         0,
-                        math.rad(
-                            -32
-                        )
+                        math.rad(-32)
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                PoseJoint(
+                TweenR15(
                     "LeftElbow",
 
                     CFrame.Angles(
-                        math.rad(
-                            -28
-                        ),
+                        math.rad(-28),
                         0,
                         0
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                ------------------------------------------------
-                -- 右手准备往地上压
-                ------------------------------------------------
-
-                PoseJoint(
+                TweenR15(
                     "RightShoulder",
 
                     CFrame.Angles(
-                        math.rad(
-                            -72
-                        ),
-                        math.rad(
-                            -8
-                        ),
-                        math.rad(
-                            22
-                        )
+                        math.rad(-72),
+                        math.rad(-8),
+                        math.rad(22)
                     ),
 
-                    0.32
+                    0.28
                 )
 
-                PoseJoint(
+                TweenR15(
                     "RightElbow",
 
                     CFrame.Angles(
-                        math.rad(
-                            -58
-                        ),
+                        math.rad(-58),
                         0,
-                        math.rad(
-                            5
-                        )
+                        math.rad(5)
                     ),
 
-                    0.32
+                    0.28
+                )
+            end
+
+            task.wait(
+                0.30
+            )
+
+            ----------------------------------------------------
+            -- 第二阶段
+            -- 猛地俯身单手拍地
+            ----------------------------------------------------
+
+            if not IsR15 then
+
+                ------------------------------------------------
+                -- R6
+                --
+                -- 整个身体继续下压
+                ------------------------------------------------
+
+                TweenR6(
+                    "RootJoint",
+
+                    CFrame.new(
+                        0,
+                        -1.25,
+                        0.38
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-43),
+                        math.rad(4),
+                        math.rad(-6)
+                    ),
+
+                    0.16
+                )
+
+                ------------------------------------------------
+                -- 右腿进一步下跪
+                ------------------------------------------------
+
+                TweenR6(
+                    "Right Hip",
+
+                    CFrame.new(
+                        0,
+                        0.18,
+                        0.05
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-82),
+                        math.rad(-8),
+                        math.rad(19)
+                    ),
+
+                    0.16
+                )
+
+                ------------------------------------------------
+                -- 左腿支撑
+                ------------------------------------------------
+
+                TweenR6(
+                    "Left Hip",
+
+                    CFrame.new(
+                        0,
+                        0.08,
+                        0
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-34),
+                        math.rad(5),
+                        math.rad(-22)
+                    ),
+
+                    0.16
+                )
+
+                ------------------------------------------------
+                -- 最重要：
+                -- 右臂猛压向地面
+                ------------------------------------------------
+
+                TweenR6(
+                    "Right Shoulder",
+
+                    CFrame.new(
+                        0,
+                        -0.10,
+                        0
+                    )
+                    *
+                    CFrame.Angles(
+                        math.rad(-145),
+                        math.rad(-5),
+                        math.rad(28)
+                    ),
+
+                    0.16
+                )
+
+                ------------------------------------------------
+                -- 左臂向后
+                ------------------------------------------------
+
+                TweenR6(
+                    "Left Shoulder",
+
+                    CFrame.Angles(
+                        math.rad(28),
+                        math.rad(-18),
+                        math.rad(-54)
+                    ),
+
+                    0.16
+                )
+
+                ------------------------------------------------
+                -- 头看向前下方
+                ------------------------------------------------
+
+                TweenR6(
+                    "Neck",
+
+                    CFrame.Angles(
+                        math.rad(22),
+                        math.rad(-3),
+                        math.rad(4)
+                    ),
+
+                    0.16
                 )
 
             else
 
                 ------------------------------------------------
-                -- R6
+                -- R15 拍地
                 ------------------------------------------------
 
-                PoseJoint(
-                    "RootJoint",
-
-                    CFrame.new(
-                        0,
-                        -0.55,
-                        0.2
-                    )
-                    *
-                    CFrame.Angles(
-                        math.rad(
-                            -28
-                        ),
-                        0,
-                        0
-                    ),
-
-                    0.32
-                )
-
-                PoseJoint(
-                    "Left Hip",
-
-                    CFrame.Angles(
-                        math.rad(
-                            -40
-                        ),
-                        0,
-                        math.rad(
-                            -18
-                        )
-                    ),
-
-                    0.32
-                )
-
-                PoseJoint(
-                    "Right Hip",
-
-                    CFrame.Angles(
-                        math.rad(
-                            -72
-                        ),
-                        0,
-                        math.rad(
-                            14
-                        )
-                    ),
-
-                    0.32
-                )
-
-                PoseJoint(
-                    "Left Shoulder",
-
-                    CFrame.Angles(
-                        math.rad(
-                            20
-                        ),
-                        0,
-                        math.rad(
-                            -40
-                        )
-                    ),
-
-                    0.32
-                )
-
-                PoseJoint(
-                    "Right Shoulder",
-
-                    CFrame.Angles(
-                        math.rad(
-                            -105
-                        ),
-                        math.rad(
-                            -10
-                        ),
-                        math.rad(
-                            28
-                        )
-                    ),
-
-                    0.32
-                )
-            end
-
-            task.wait(
-                0.34
-            )
-
-            ----------------------------------------------------
-            -- 第二阶段：猛地把右手拍向地面
-            ----------------------------------------------------
-
-            if IsR15 then
-
-                PoseJoint(
+                TweenR15(
                     "Waist",
 
                     CFrame.new(
@@ -33900,193 +34421,179 @@ Humanoid.AutoRotate =
                     )
                     *
                     CFrame.Angles(
-                        math.rad(
-                            -52
-                        ),
-                        math.rad(
-                            4
-                        ),
-                        math.rad(
-                            -7
-                        )
+                        math.rad(-52),
+                        math.rad(4),
+                        math.rad(-7)
                     ),
 
-                    0.18
+                    0.16
                 )
 
-                PoseJoint(
+                TweenR15(
                     "RightShoulder",
 
                     CFrame.Angles(
-                        math.rad(
-                            -118
-                        ),
-                        math.rad(
-                            -8
-                        ),
-                        math.rad(
-                            24
-                        )
+                        math.rad(-118),
+                        math.rad(-8),
+                        math.rad(24)
                     ),
 
-                    0.18
+                    0.16
                 )
 
-                PoseJoint(
+                TweenR15(
                     "RightElbow",
 
                     CFrame.Angles(
-                        math.rad(
-                            -18
-                        ),
+                        math.rad(-18),
                         0,
                         0
                     ),
 
-                    0.18
+                    0.16
                 )
 
-                PoseJoint(
+                TweenR15(
                     "RightWrist",
 
                     CFrame.Angles(
-                        math.rad(
-                            72
-                        ),
+                        math.rad(72),
                         0,
-                        math.rad(
-                            6
-                        )
+                        math.rad(6)
                     ),
 
-                    0.18
+                    0.16
                 )
 
-                PoseJoint(
+                TweenR15(
                     "Neck",
 
                     CFrame.Angles(
-                        math.rad(
-                            18
-                        ),
+                        math.rad(18),
                         0,
-                        math.rad(
-                            3
-                        )
+                        math.rad(3)
                     ),
 
-                    0.18
-                )
-
-            else
-
-                PoseJoint(
-                    "RootJoint",
-
-                    CFrame.new(
-                        0,
-                        -0.75,
-                        0.34
-                    )
-                    *
-                    CFrame.Angles(
-                        math.rad(
-                            -42
-                        ),
-                        0,
-                        0
-                    ),
-
-                    0.18
-                )
-
-                PoseJoint(
-                    "Right Shoulder",
-
-                    CFrame.Angles(
-                        math.rad(
-                            -138
-                        ),
-                        math.rad(
-                            -8
-                        ),
-                        math.rad(
-                            26
-                        )
-                    ),
-
-                    0.18
-                )
-
-                PoseJoint(
-                    "Neck",
-
-                    CFrame.Angles(
-                        math.rad(
-                            18
-                        ),
-                        0,
-                        0
-                    ),
-
-                    0.18
+                    0.16
                 )
             end
 
-            task.wait(
-                0.2
-            )
-
             ----------------------------------------------------
-            -- 手按地保持
+            -- 拍地冲击停顿
             ----------------------------------------------------
 
             task.wait(
-                0.75
+                0.18
             )
 
             ----------------------------------------------------
-            -- 返回函数
-            -- 棺材升起来以后调用
+            -- 保持手按地
+            -- 让棺材在这个时候升出来
             ----------------------------------------------------
+
+            task.wait(
+                0.65
+            )
+
+            ----------------------------------------------------
+            -- 返回恢复函数
+            ----------------------------------------------------
+
+            local Restored =
+                false
 
             return function()
 
+                if Restored then
+                    return
+                end
+
+                Restored =
+                    true
+
                 ------------------------------------------------
-                -- 恢复所有关节
+                -- R6 恢复 C0
                 ------------------------------------------------
 
-                for Joint, Transform in pairs(
-                    Original
-                ) do
+                if not IsR15 then
 
-                    if
-                        Joint
-                        and
-                        Joint.Parent
-                    then
+                    for Joint, C0 in pairs(
+                        OriginalC0
+                    ) do
 
-                        TweenService:
-                            Create(
-                                Joint,
+                        if
+                            Joint
+                            and
+                            Joint.Parent
+                        then
 
-                                TweenInfo.new(
-                                    0.38,
-                                    Enum.EasingStyle.Quart,
-                                    Enum.EasingDirection.Out
-                                ),
+                            pcall(
+                                function()
 
-                                {
-                                    Transform =
-                                        Transform
-                                }
-                            ):
-                            Play()
+                                    TweenService:
+                                        Create(
+                                            Joint,
+
+                                            TweenInfo.new(
+                                                0.32,
+                                                Enum.EasingStyle.Quart,
+                                                Enum.EasingDirection.Out
+                                            ),
+
+                                            {
+                                                C0 =
+                                                    C0
+                                            }
+                                        ):
+                                        Play()
+                                end
+                            )
+                        end
+                    end
+
+                else
+
+                    ------------------------------------------------
+                    -- R15 恢复 Transform
+                    ------------------------------------------------
+
+                    for Joint, Transform in pairs(
+                        OriginalTransform
+                    ) do
+
+                        if
+                            Joint
+                            and
+                            Joint.Parent
+                        then
+
+                            pcall(
+                                function()
+
+                                    TweenService:
+                                        Create(
+                                            Joint,
+
+                                            TweenInfo.new(
+                                                0.32,
+                                                Enum.EasingStyle.Quart,
+                                                Enum.EasingDirection.Out
+                                            ),
+
+                                            {
+                                                Transform =
+                                                    Transform
+                                            }
+                                        ):
+                                        Play()
+                                end
+                            )
+                        end
                     end
                 end
 
                 task.wait(
-                    0.4
+                    0.34
                 )
 
                 ------------------------------------------------
@@ -34110,8 +34617,31 @@ Humanoid.AutoRotate =
                 then
 
                     Humanoid.AutoRotate =
-    OldAutoRotate
+                        OldAutoRotate
+
+                    Humanoid.WalkSpeed =
+                        OldWalkSpeed
+
+                    pcall(
+                        function()
+
+                            Humanoid.JumpPower =
+                                OldJumpPower
+                        end
+                    )
+
+                    pcall(
+                        function()
+
+                            Humanoid.JumpHeight =
+                                OldJumpHeight
+                        end
+                    )
                 end
+
+                ------------------------------------------------
+                -- 恢复默认动画
+                ------------------------------------------------
 
                 if OldAnimate then
 
