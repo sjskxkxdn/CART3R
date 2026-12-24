@@ -33681,7 +33681,8 @@ CART3R_Module(
         --------------------------------------------------------
 
         local function FindBestCoffinDoor(
-            Coffin
+            Coffin,
+            TowardPosition
         )
 
             if not Coffin then
@@ -33691,6 +33692,42 @@ CART3R_Module(
             local CoffinCF =
                 Coffin:
                     GetPivot()
+
+            ----------------------------------------------------
+            -- 从棺材中心指向施术者
+            -- 这就是我们希望的“正门方向”
+            ----------------------------------------------------
+
+            local TowardDirection
+
+            if TowardPosition then
+
+                TowardDirection =
+                    TowardPosition
+                    -
+                    CoffinCF.Position
+
+                TowardDirection =
+                    Vector3.new(
+                        TowardDirection.X,
+                        0,
+                        TowardDirection.Z
+                    )
+
+                if
+                    TowardDirection.Magnitude
+                    >
+                    0.01
+                then
+
+                    TowardDirection =
+                        TowardDirection.Unit
+                else
+
+                    TowardDirection =
+                        nil
+                end
+            end
 
             local Candidates =
                 {}
@@ -33711,11 +33748,51 @@ CART3R_Module(
                             Part.Name
                         )
 
+                    local Size =
+                        Part.Size
+
+                    ------------------------------------------------
+                    -- 先排除明显不可能是门的顶/底
+                    ------------------------------------------------
+
+                    if
+                        string.find(
+                            Lower,
+                            "top",
+                            1,
+                            true
+                        )
+                        or
+                        string.find(
+                            Lower,
+                            "roof",
+                            1,
+                            true
+                        )
+                        or
+                        string.find(
+                            Lower,
+                            "bottom",
+                            1,
+                            true
+                        )
+                        or
+                        string.find(
+                            Lower,
+                            "base",
+                            1,
+                            true
+                        )
+                    then
+
+                        continue
+                    end
+
                     local Score =
                         0
 
                     ------------------------------------------------
-                    -- 名称最高优先级
+                    -- 名字明确写 Door/Lid/Front 的优先
                     ------------------------------------------------
 
                     if
@@ -33726,7 +33803,8 @@ CART3R_Module(
                             true
                         )
                     then
-                        Score += 200
+
+                        Score += 300
                     end
 
                     if
@@ -33737,18 +33815,8 @@ CART3R_Module(
                             true
                         )
                     then
-                        Score += 180
-                    end
 
-                    if
-                        string.find(
-                            Lower,
-                            "cover",
-                            1,
-                            true
-                        )
-                    then
-                        Score += 160
+                        Score += 240
                     end
 
                     if
@@ -33759,67 +33827,157 @@ CART3R_Module(
                             true
                         )
                     then
-                        Score += 120
+
+                        Score += 220
+                    end
+
+                    if
+                        string.find(
+                            Lower,
+                            "cover",
+                            1,
+                            true
+                        )
+                    then
+
+                        Score += 160
                     end
 
                     ------------------------------------------------
-                    -- 几何分析
+                    -- 棺材门应该是：
+                    -- 高 + 宽 + 相对薄
+                    --
+                    -- 顶盖往往是水平薄板，
+                    -- 所以要根据局部方向继续筛。
                     ------------------------------------------------
 
-                    local Size =
-                        Part.Size
+                    local LocalCF =
+                        CoffinCF:
+                            ToObjectSpace(
+                                Part.CFrame
+                            )
 
-                    local Thin =
+                    local LocalPos =
+                        LocalCF.Position
+
+                    ------------------------------------------------
+                    -- 门一般在前后侧
+                    -- 不是顶部
+                    ------------------------------------------------
+
+                    local HeightFromCenter =
+                        math.abs(
+                            LocalPos.Y
+                        )
+
+                    local HorizontalDistance =
+                        Vector2.new(
+                            LocalPos.X,
+                            LocalPos.Z
+                        ).Magnitude
+
+                    ------------------------------------------------
+                    -- 越靠侧面越像门
+                    ------------------------------------------------
+
+                    Score +=
+                        HorizontalDistance
+                        *
+                        12
+
+                    ------------------------------------------------
+                    -- 太靠顶部扣分
+                    ------------------------------------------------
+
+                    Score -=
+                        HeightFromCenter
+                        *
+                        8
+
+                    ------------------------------------------------
+                    -- 薄板加分
+                    ------------------------------------------------
+
+                    local MinSize =
                         math.min(
                             Size.X,
                             Size.Y,
                             Size.Z
                         )
 
-                    local Big =
+                    local MaxSize =
                         math.max(
                             Size.X,
                             Size.Y,
                             Size.Z
                         )
 
-                    local Ratio =
-                        Big
+                    local ThinRatio =
+                        MaxSize
                         /
                         math.max(
-                            Thin,
+                            MinSize,
                             0.01
                         )
 
-                    if Ratio >= 2.5 then
-                        Score += 30
+                    if ThinRatio >= 2 then
+                        Score += 35
                     end
 
-                    local LocalPos =
-                        CoffinCF:
-                            PointToObjectSpace(
-                                Part.Position
+                    ------------------------------------------------
+                    -- 关键：
+                    -- 零件必须位于“朝玩家”的这一侧
+                    ------------------------------------------------
+
+                    if TowardDirection then
+
+                        local PartDirection =
+                            Part.Position
+                            -
+                            CoffinCF.Position
+
+                        PartDirection =
+                            Vector3.new(
+                                PartDirection.X,
+                                0,
+                                PartDirection.Z
                             )
 
-                    Score +=
-                        LocalPos.Magnitude
-                        *
-                        0.5
+                        if
+                            PartDirection.Magnitude
+                            >
+                            0.01
+                        then
 
-                    if Score > 20 then
+                            local FacingScore =
+                                PartDirection.Unit:
+                                    Dot(
+                                        TowardDirection
+                                    )
 
-                        table.insert(
-                            Candidates,
+                            ------------------------------------------------
+                            -- 朝玩家的一侧强力加分
+                            -- 背面直接大幅扣分
+                            ------------------------------------------------
 
-                            {
-                                Part =
-                                    Part,
-
-                                Score =
-                                    Score,
-                            }
-                        )
+                            Score +=
+                                FacingScore
+                                *
+                                180
+                        end
                     end
+
+                    table.insert(
+                        Candidates,
+
+                        {
+                            Part =
+                                Part,
+
+                            Score =
+                                Score,
+                        }
+                    )
                 end
             end
 
@@ -33835,8 +33993,20 @@ CART3R_Module(
                 end
             )
 
+            ----------------------------------------------------
+            -- 调试时你可以看控制台
+            ----------------------------------------------------
+
             if Candidates[1] then
-                return Candidates[1].Part
+
+                print(
+                    "[CART3R EDO] Door:",
+                    Candidates[1].Part.Name,
+                    Candidates[1].Score
+                )
+
+                return
+                    Candidates[1].Part
             end
 
             return nil
@@ -33852,9 +34022,10 @@ CART3R_Module(
         )
 
             local Door =
-                FindBestCoffinDoor(
-                    Coffin
-                )
+    FindBestCoffinDoor(
+        Coffin,
+        TowardPosition
+    )
 
             if
                 not Door
@@ -34018,9 +34189,10 @@ CART3R_Module(
         --------------------------------------------------------
 
         local function BlastCoffinDoor(
-            Coffin,
-            Direction
-        )
+    Coffin,
+    Direction,
+    TowardPosition
+)
 
             local Door =
                 FindBestCoffinDoor(
@@ -34405,11 +34577,9 @@ end
             local HoldTargets =
                 {}
 
-            ----------------------------------------------------
-            -- R6
-            ----------------------------------------------------
-
-            if R6 then
+            ------------------------------------------------
+                -- R6
+                ------------------------------------------------
 
                 local function SetTarget(
                     Name,
@@ -34441,53 +34611,109 @@ end
                 end
 
                 ------------------------------------------------
-                -- 火影式低姿态
+                -- 这次不再靠 RootJoint 把身体“挪下去”
+                -- 直接把 HumanoidRootPart 整体降低
+                ------------------------------------------------
+
+                local OriginalRootCF =
+                    Root.CFrame
+
+                local CrouchRootCF =
+                    OriginalRootCF
+                    *
+                    CFrame.new(
+                        0,
+                        -0.95,
+                        0.20
+                    )
+
+                TweenService:
+                    Create(
+                        Root,
+
+                        TweenInfo.new(
+                            0.28,
+                            Enum.EasingStyle.Quart,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            CFrame =
+                                CrouchRootCF
+                        }
+                    ):
+                    Play()
+
+                ------------------------------------------------
+                -- 躯干只负责前倾
                 ------------------------------------------------
 
                 SetTarget(
                     "RootJoint",
 
+                    CFrame.Angles(
+                        math.rad(32),
+                        math.rad(3),
+                        math.rad(-4)
+                    )
+                )
+
+                ------------------------------------------------
+                -- 左腿撑开
+                ------------------------------------------------
+
+                SetTarget(
+                    "Left Hip",
+
                     CFrame.new(
                         0,
-                        -1.05,
-                        0.30
+                        0,
+                        0.08
                     )
                     *
                     CFrame.Angles(
-                        math.rad(-38),
+                        math.rad(32),
                         math.rad(3),
-                        math.rad(-5)
+                        math.rad(-20)
                     )
                 )
+
+                ------------------------------------------------
+                -- 右腿压低
+                ------------------------------------------------
 
                 SetTarget(
                     "Right Hip",
 
                     CFrame.new(
                         0,
-                        0.15,
-                        0
+                        0,
+                        0.14
                     )
                     *
                     CFrame.Angles(
-                        math.rad(-78),
-                        math.rad(-5),
+                        math.rad(68),
+                        math.rad(-4),
                         math.rad(18)
                     )
                 )
 
+                ------------------------------------------------
+                -- 左臂向后保持平衡
+                ------------------------------------------------
+
                 SetTarget(
-                    "Left Hip",
+                    "Left Shoulder",
 
                     CFrame.Angles(
-                        math.rad(-30),
-                        math.rad(4),
-                        math.rad(-20)
+                        math.rad(24),
+                        math.rad(-10),
+                        math.rad(-48)
                     )
                 )
 
                 ------------------------------------------------
-                -- 右手拍地
+                -- 右手直接朝前下方压
                 ------------------------------------------------
 
                 SetTarget(
@@ -34495,43 +34721,33 @@ end
 
                     CFrame.new(
                         0,
-                        -0.10,
-                        0
+                        -0.08,
+                        -0.08
                     )
                     *
                     CFrame.Angles(
-                        math.rad(-142),
-                        math.rad(-8),
-                        math.rad(27)
+                        math.rad(112),
+                        math.rad(-7),
+                        math.rad(26)
                     )
                 )
 
                 ------------------------------------------------
-                -- 左手向后
+                -- 头朝前下方
                 ------------------------------------------------
-
-                SetTarget(
-                    "Left Shoulder",
-
-                    CFrame.Angles(
-                        math.rad(28),
-                        math.rad(-16),
-                        math.rad(-50)
-                    )
-                )
 
                 SetTarget(
                     "Neck",
 
                     CFrame.Angles(
-                        math.rad(20),
+                        math.rad(16),
                         0,
-                        math.rad(3)
+                        math.rad(2)
                     )
                 )
 
                 ------------------------------------------------
-                -- Tween 进入姿态
+                -- Tween 进入姿势
                 ------------------------------------------------
 
                 for Motor, Target in pairs(
@@ -34560,7 +34776,157 @@ end
                     0.30
                 )
 
-            else
+                ------------------------------------------------
+                -- 第二阶段：
+                -- 再往下一点 + 身体更前倾
+                ------------------------------------------------
+
+                local SlamRootCF =
+                    OriginalRootCF
+                    *
+                    CFrame.new(
+                        0,
+                        -1.25,
+                        0.45
+                    )
+
+                TweenService:
+                    Create(
+                        Root,
+
+                        TweenInfo.new(
+                            0.16,
+                            Enum.EasingStyle.Quart,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            CFrame =
+                                SlamRootCF
+                        }
+                    ):
+                    Play()
+
+                ------------------------------------------------
+                -- 更新拍地姿势
+                ------------------------------------------------
+
+                local RootJoint =
+                    Motors[
+                        "RootJoint"
+                    ]
+
+                if
+                    RootJoint
+                    and
+                    OriginalC0[
+                        RootJoint
+                    ]
+                then
+
+                    HoldTargets[
+                        RootJoint
+                    ] =
+                        OriginalC0[
+                            RootJoint
+                        ]
+                        *
+                        CFrame.Angles(
+                            math.rad(48),
+                            math.rad(4),
+                            math.rad(-6)
+                        )
+                end
+
+                local RightShoulder =
+                    Motors[
+                        "Right Shoulder"
+                    ]
+
+                if
+                    RightShoulder
+                    and
+                    OriginalC0[
+                        RightShoulder
+                    ]
+                then
+
+                    HoldTargets[
+                        RightShoulder
+                    ] =
+                        OriginalC0[
+                            RightShoulder
+                        ]
+                        *
+                        CFrame.new(
+                            0,
+                            -0.14,
+                            -0.12
+                        )
+                        *
+                        CFrame.Angles(
+                            math.rad(128),
+                            math.rad(-8),
+                            math.rad(28)
+                        )
+                end
+
+                local RightHip =
+                    Motors[
+                        "Right Hip"
+                    ]
+
+                if
+                    RightHip
+                    and
+                    OriginalC0[
+                        RightHip
+                    ]
+                then
+
+                    HoldTargets[
+                        RightHip
+                    ] =
+                        OriginalC0[
+                            RightHip
+                        ]
+                        *
+                        CFrame.Angles(
+                            math.rad(80),
+                            math.rad(-6),
+                            math.rad(20)
+                        )
+                end
+
+                ------------------------------------------------
+                -- 第二段 Tween
+                ------------------------------------------------
+
+                for Motor, Target in pairs(
+                    HoldTargets
+                ) do
+
+                    TweenService:
+                        Create(
+                            Motor,
+
+                            TweenInfo.new(
+                                0.16,
+                                Enum.EasingStyle.Quart,
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                C0 =
+                                    Target
+                            }
+                        ):
+                        Play()
+                end
+
+                task.wait(
+                    0.18
+                )
 
                 ------------------------------------------------
                 -- R15
@@ -34767,6 +35133,23 @@ end
                     HoldConnection =
                         nil
                 end
+
+TweenService:
+    Create(
+        Root,
+
+        TweenInfo.new(
+            0.32,
+            Enum.EasingStyle.Quart,
+            Enum.EasingDirection.Out
+        ),
+
+        {
+            CFrame =
+                OriginalRootCF
+        }
+    ):
+    Play()
 
                 if R6 then
 
@@ -35301,17 +35684,57 @@ end
                             -- 棺材 -> 玩家方向
                             ------------------------------------------------
 
-                            local Outward =
-                                Root.Position
-                                -
-                                CoffinCF.Position
+                            ------------------------------------------------
+                            -- 根据真正的门板确定出棺方向
+                            ------------------------------------------------
 
-                            Outward =
-                                Vector3.new(
-                                    Outward.X,
-                                    0,
-                                    Outward.Z
+                            local Door =
+                                FindBestCoffinDoor(
+                                    Coffin,
+                                    Root.Position
                                 )
+
+                            local Outward
+
+                            if Door then
+
+                                Outward =
+                                    Door.Position
+                                    -
+                                    CoffinCF.Position
+
+                                Outward =
+                                    Vector3.new(
+                                        Outward.X,
+                                        0,
+                                        Outward.Z
+                                    )
+                            end
+
+                            ------------------------------------------------
+                            -- 门结构识别失败才退回施术者方向
+                            ------------------------------------------------
+
+                            if
+                                not Outward
+                                or
+                                Outward.Magnitude
+                                <
+                                0.01
+                            then
+
+                                Outward =
+                                    Root.Position
+                                    -
+                                    CoffinCF.Position
+
+                                Outward =
+                                    Vector3.new(
+                                        Outward.X,
+                                        0,
+                                        Outward.Z
+                                    )
+                            end
 
                             if
                                 Outward.Magnitude
@@ -35331,17 +35754,11 @@ end
                             ------------------------------------------------
 
                             local InsidePosition =
-                                CoffinCF.Position
-                                -
-                                Outward
-                                *
-                                0.20
-                                +
-                                Vector3.new(
-                                    0,
-                                    -0.65,
-                                    0
-                                )
+    CoffinCF.Position
+    -
+    Outward
+    *
+    0.35
 
                             local InsideCF =
                                 CFrame.lookAt(
@@ -35419,10 +35836,11 @@ end
 
                     if Data then
 
-                        BlastCoffinDoor(
-                            Data.Coffin,
-                            Data.Outward
-                        )
+                    BlastCoffinDoor(
+                        Data.Coffin,
+                        Data.Outward,
+                        Root.Position
+                    )
                     end
                 end
 
@@ -35611,6 +36029,55 @@ end
                     -- 找地面高度
                     ------------------------------------------------
 
+                    ------------------------------------------------
+                    -- 计算人物真正的脚底高度
+                    ------------------------------------------------
+
+                    local function GetCharacterBottomOffset(
+                        Character
+                    )
+
+                        local BoundingCF,
+                            BoundingSize =
+                            Character:
+                                GetBoundingBox()
+
+                        local Pivot =
+                            Character:
+                                GetPivot()
+
+                        ------------------------------------------------
+                        -- BoundingBox 底部世界高度
+                        ------------------------------------------------
+
+                        local BottomY =
+                            BoundingCF.Position.Y
+                            -
+                            BoundingSize.Y
+                            /
+                            2
+
+                        ------------------------------------------------
+                        -- Pivot 到脚底距离
+                        ------------------------------------------------
+
+                        local Offset =
+                            Pivot.Position.Y
+                            -
+                            BottomY
+
+                        ------------------------------------------------
+                        -- 防止特殊 Avatar 数值异常
+                        ------------------------------------------------
+
+                        return
+                            math.clamp(
+                                Offset,
+                                1.5,
+                                8
+                            )
+                    end
+
                     local FinalPosition =
                         Data.FinalPosition
 
@@ -35623,7 +36090,13 @@ end
                     Parameters.FilterDescendantsInstances = {
                         Folder,
                         Avatar,
+                        LocalPlayer.Character,
                     }
+
+                    ------------------------------------------------
+                    -- 从很高的位置往下打
+                    -- 适配斜坡 / 台阶 / 不同地图
+                    ------------------------------------------------
 
                     local Hit =
                         workspace:
@@ -35632,13 +36105,13 @@ end
                                 +
                                 Vector3.new(
                                     0,
-                                    8,
+                                    15,
                                     0
                                 ),
 
                                 Vector3.new(
                                     0,
-                                    -30,
+                                    -60,
                                     0
                                 ),
 
@@ -35647,17 +36120,25 @@ end
 
                     if Hit then
 
+                        local BottomOffset =
+                            GetCharacterBottomOffset(
+                                Avatar
+                            )
+
+                        ------------------------------------------------
+                        -- 给脚底额外留 0.05 Stud
+                        -- 防止浮点误差卡入地板
+                        ------------------------------------------------
+
                         FinalPosition =
                             Vector3.new(
                                 FinalPosition.X,
 
                                 Hit.Position.Y
                                 +
-                                Humanoid.HipHeight
+                                BottomOffset
                                 +
-                                HRP.Size.Y
-                                /
-                                2,
+                                0.12,
 
                                 FinalPosition.Z
                             )
