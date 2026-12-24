@@ -33677,12 +33677,14 @@ CART3R_Module(
         end
 
         --------------------------------------------------------
-        -- FIND BEST COFFIN DOOR
+        -- FIND REAL FRONT DOOR
+        --
+        -- 不根据玩家方向猜门。
+        -- 先从模型本身寻找“竖直、面积大、比较薄”的门板。
         --------------------------------------------------------
 
         local function FindBestCoffinDoor(
-            Coffin,
-            TowardPosition
+            Coffin
         )
 
             if not Coffin then
@@ -33693,42 +33695,6 @@ CART3R_Module(
                 Coffin:
                     GetPivot()
 
-            ----------------------------------------------------
-            -- 从棺材中心指向施术者
-            -- 这就是我们希望的“正门方向”
-            ----------------------------------------------------
-
-            local TowardDirection
-
-            if TowardPosition then
-
-                TowardDirection =
-                    TowardPosition
-                    -
-                    CoffinCF.Position
-
-                TowardDirection =
-                    Vector3.new(
-                        TowardDirection.X,
-                        0,
-                        TowardDirection.Z
-                    )
-
-                if
-                    TowardDirection.Magnitude
-                    >
-                    0.01
-                then
-
-                    TowardDirection =
-                        TowardDirection.Unit
-                else
-
-                    TowardDirection =
-                        nil
-                end
-            end
-
             local Candidates =
                 {}
 
@@ -33737,39 +33703,18 @@ CART3R_Module(
                     GetDescendants()
             ) do
 
-                if
-                    Part:IsA(
-                        "BasePart"
-                    )
-                then
+                if Part:IsA("BasePart") then
 
                     local Lower =
                         string.lower(
                             Part.Name
                         )
 
-                    local Size =
-                        Part.Size
-
                     ------------------------------------------------
-                    -- 先排除明显不可能是门的顶/底
+                    -- 明显的主体/底部/顶部排除
                     ------------------------------------------------
 
                     if
-                        string.find(
-                            Lower,
-                            "top",
-                            1,
-                            true
-                        )
-                        or
-                        string.find(
-                            Lower,
-                            "roof",
-                            1,
-                            true
-                        )
-                        or
                         string.find(
                             Lower,
                             "bottom",
@@ -33783,8 +33728,89 @@ CART3R_Module(
                             1,
                             true
                         )
+                        or
+                        string.find(
+                            Lower,
+                            "floor",
+                            1,
+                            true
+                        )
                     then
 
+                        continue
+                    end
+
+                    local Size =
+                        Part.Size
+
+                    ------------------------------------------------
+                    -- 找出这个零件最薄的是哪个轴
+                    ------------------------------------------------
+
+                    local ThinSize =
+                        Size.X
+
+                    local ThinNormal =
+                        Part.CFrame.RightVector
+
+                    local Area =
+                        Size.Y
+                        *
+                        Size.Z
+
+                    if Size.Y < ThinSize then
+
+                        ThinSize =
+                            Size.Y
+
+                        ThinNormal =
+                            Part.CFrame.UpVector
+
+                        Area =
+                            Size.X
+                            *
+                            Size.Z
+                    end
+
+                    if Size.Z < ThinSize then
+
+                        ThinSize =
+                            Size.Z
+
+                        ThinNormal =
+                            Part.CFrame.LookVector
+
+                        Area =
+                            Size.X
+                            *
+                            Size.Y
+                    end
+
+                    ------------------------------------------------
+                    -- 关键：
+                    --
+                    -- 顶板的“薄方向”通常朝上/朝下。
+                    -- 门板的“薄方向”应该基本水平。
+                    --
+                    -- 所以 ThinNormal.Y 太大的直接排除。
+                    ------------------------------------------------
+
+                    if
+                        math.abs(
+                            ThinNormal.Y
+                        )
+                        >
+                        0.65
+                    then
+
+                        continue
+                    end
+
+                    ------------------------------------------------
+                    -- 太小的装饰零件不要
+                    ------------------------------------------------
+
+                    if Area < 1 then
                         continue
                     end
 
@@ -33792,7 +33818,7 @@ CART3R_Module(
                         0
 
                     ------------------------------------------------
-                    -- 名字明确写 Door/Lid/Front 的优先
+                    -- 名字如果明确写门，强力加分
                     ------------------------------------------------
 
                     if
@@ -33804,7 +33830,7 @@ CART3R_Module(
                         )
                     then
 
-                        Score += 300
+                        Score += 500
                     end
 
                     if
@@ -33816,7 +33842,7 @@ CART3R_Module(
                         )
                     then
 
-                        Score += 240
+                        Score += 400
                     end
 
                     if
@@ -33828,7 +33854,7 @@ CART3R_Module(
                         )
                     then
 
-                        Score += 220
+                        Score += 350
                     end
 
                     if
@@ -33840,72 +33866,23 @@ CART3R_Module(
                         )
                     then
 
-                        Score += 160
+                        Score += 250
                     end
 
                     ------------------------------------------------
-                    -- 棺材门应该是：
-                    -- 高 + 宽 + 相对薄
-                    --
-                    -- 顶盖往往是水平薄板，
-                    -- 所以要根据局部方向继续筛。
-                    ------------------------------------------------
-
-                    local LocalCF =
-                        CoffinCF:
-                            ToObjectSpace(
-                                Part.CFrame
-                            )
-
-                    local LocalPos =
-                        LocalCF.Position
-
-                    ------------------------------------------------
-                    -- 门一般在前后侧
-                    -- 不是顶部
-                    ------------------------------------------------
-
-                    local HeightFromCenter =
-                        math.abs(
-                            LocalPos.Y
-                        )
-
-                    local HorizontalDistance =
-                        Vector2.new(
-                            LocalPos.X,
-                            LocalPos.Z
-                        ).Magnitude
-
-                    ------------------------------------------------
-                    -- 越靠侧面越像门
+                    -- 面积越大越像整块棺材门
                     ------------------------------------------------
 
                     Score +=
-                        HorizontalDistance
-                        *
-                        12
-
-                    ------------------------------------------------
-                    -- 太靠顶部扣分
-                    ------------------------------------------------
-
-                    Score -=
-                        HeightFromCenter
+                        Area
                         *
                         8
 
                     ------------------------------------------------
-                    -- 薄板加分
+                    -- 越薄越像门板
                     ------------------------------------------------
 
-                    local MinSize =
-                        math.min(
-                            Size.X,
-                            Size.Y,
-                            Size.Z
-                        )
-
-                    local MaxSize =
+                    local Largest =
                         math.max(
                             Size.X,
                             Size.Y,
@@ -33913,59 +33890,39 @@ CART3R_Module(
                         )
 
                     local ThinRatio =
-                        MaxSize
+                        Largest
                         /
                         math.max(
-                            MinSize,
+                            ThinSize,
                             0.01
                         )
 
-                    if ThinRatio >= 2 then
-                        Score += 35
-                    end
+                    Score +=
+                        ThinRatio
+                        *
+                        12
 
                     ------------------------------------------------
-                    -- 关键：
-                    -- 零件必须位于“朝玩家”的这一侧
+                    -- 门应该位于棺材外围，
+                    -- 不是正中心的小装饰。
                     ------------------------------------------------
 
-                    if TowardDirection then
-
-                        local PartDirection =
-                            Part.Position
-                            -
-                            CoffinCF.Position
-
-                        PartDirection =
-                            Vector3.new(
-                                PartDirection.X,
-                                0,
-                                PartDirection.Z
+                    local LocalPosition =
+                        CoffinCF:
+                            PointToObjectSpace(
+                                Part.Position
                             )
 
-                        if
-                            PartDirection.Magnitude
-                            >
-                            0.01
-                        then
+                    local HorizontalDistance =
+                        Vector2.new(
+                            LocalPosition.X,
+                            LocalPosition.Z
+                        ).Magnitude
 
-                            local FacingScore =
-                                PartDirection.Unit:
-                                    Dot(
-                                        TowardDirection
-                                    )
-
-                            ------------------------------------------------
-                            -- 朝玩家的一侧强力加分
-                            -- 背面直接大幅扣分
-                            ------------------------------------------------
-
-                            Score +=
-                                FacingScore
-                                *
-                                180
-                        end
-                    end
+                    Score +=
+                        HorizontalDistance
+                        *
+                        15
 
                     table.insert(
                         Candidates,
@@ -33976,6 +33933,9 @@ CART3R_Module(
 
                             Score =
                                 Score,
+
+                            ThinNormal =
+                                ThinNormal,
                         }
                     )
                 end
@@ -33993,15 +33953,12 @@ CART3R_Module(
                 end
             )
 
-            ----------------------------------------------------
-            -- 调试时你可以看控制台
-            ----------------------------------------------------
-
             if Candidates[1] then
 
                 print(
-                    "[CART3R EDO] Door:",
+                    "[CART3R EDO] Confirmed Door:",
                     Candidates[1].Part.Name,
+                    "Score:",
                     Candidates[1].Score
                 )
 
@@ -34009,54 +33966,253 @@ CART3R_Module(
                     Candidates[1].Part
             end
 
+            warn(
+                "[CART3R EDO] "
+                ..
+                "Unable to identify coffin door"
+            )
+
             return nil
         end
 
         --------------------------------------------------------
-        -- FACE COFFIN DOOR TOWARD PLAYER
+        -- GET DOOR DIRECTION
         --------------------------------------------------------
 
-        local function FaceCoffinDoorToward(
-    Coffin,
-    TargetDirection
-)
-
-    local Door =
-        FindBestCoffinDoor(
-            Coffin
+        local function GetCoffinDoorDirection(
+            Coffin,
+            Door,
+            FallbackTarget
         )
 
             if
-                not Door
+                not Coffin
                 or
-                TargetDirection.Magnitude
-                <
-                0.01
+                not Door
             then
-                return
+
+                return nil
             end
 
-            TargetDirection =
+            local CoffinPosition =
+                Coffin:
+                    GetPivot().Position
+
+            ----------------------------------------------------
+            -- 第一选择：
+            -- 棺材中心 -> 门板中心
+            ----------------------------------------------------
+
+            local Direction =
+                Door.Position
+                -
+                CoffinPosition
+
+            Direction =
                 Vector3.new(
-                    TargetDirection.X,
+                    Direction.X,
                     0,
-                    TargetDirection.Z
+                    Direction.Z
                 )
 
-            if
-                TargetDirection.Magnitude
-                <
-                0.01
-            then
+            if Direction.Magnitude > 0.05 then
+
                 return
+                    Direction.Unit
             end
 
-            TargetDirection =
-                TargetDirection.Unit
+            ----------------------------------------------------
+            -- 如果门刚好位于 Pivot 中心，
+            -- 再根据门最薄轴获取法线。
+            ----------------------------------------------------
+
+            local Size =
+                Door.Size
+
+            local Normal
+
+            if
+                Size.X
+                <=
+                Size.Y
+                and
+                Size.X
+                <=
+                Size.Z
+            then
+
+                Normal =
+                    Door.CFrame.RightVector
+
+            elseif
+                Size.Y
+                <=
+                Size.X
+                and
+                Size.Y
+                <=
+                Size.Z
+            then
+
+                Normal =
+                    Door.CFrame.UpVector
+
+            else
+
+                Normal =
+                    Door.CFrame.LookVector
+            end
+
+            Normal =
+                Vector3.new(
+                    Normal.X,
+                    0,
+                    Normal.Z
+                )
+
+            if Normal.Magnitude < 0.05 then
+
+                if FallbackTarget then
+
+                    Normal =
+                        FallbackTarget
+                        -
+                        CoffinPosition
+
+                    Normal =
+                        Vector3.new(
+                            Normal.X,
+                            0,
+                            Normal.Z
+                        )
+                end
+            end
+
+            if Normal.Magnitude < 0.05 then
+
+                return
+                    Vector3.new(
+                        0,
+                        0,
+                        -1
+                    )
+            end
+
+            Normal =
+                Normal.Unit
+
+            ----------------------------------------------------
+            -- 门法线有正反两个方向。
+            -- 让它选择朝施术者的一边。
+            ----------------------------------------------------
+
+            if FallbackTarget then
+
+                local ToTarget =
+                    FallbackTarget
+                    -
+                    CoffinPosition
+
+                ToTarget =
+                    Vector3.new(
+                        ToTarget.X,
+                        0,
+                        ToTarget.Z
+                    )
+
+                if
+                    ToTarget.Magnitude
+                    >
+                    0.05
+                then
+
+                    ToTarget =
+                        ToTarget.Unit
+
+                    if
+                        Normal:
+                            Dot(
+                                ToTarget
+                            )
+                        <
+                        0
+                    then
+
+                        Normal =
+                            -Normal
+                    end
+                end
+            end
+
+            return Normal
+        end
+
+        --------------------------------------------------------
+        -- ROTATE COFFIN SO REAL DOOR FACES PLAYER
+        --------------------------------------------------------
+
+        local function FaceCoffinDoorToward(
+            Coffin,
+            TargetPosition
+        )
+
+            if not Coffin then
+                return nil, nil
+            end
+
+            ----------------------------------------------------
+            -- 只识别一次门
+            ----------------------------------------------------
+
+            local Door =
+                FindBestCoffinDoor(
+                    Coffin
+                )
+
+            if not Door then
+                return nil, nil
+            end
 
             local Original =
                 Coffin:
                     GetPivot()
+
+            local ToTarget =
+                TargetPosition
+                -
+                Original.Position
+
+            ToTarget =
+                Vector3.new(
+                    ToTarget.X,
+                    0,
+                    ToTarget.Z
+                )
+
+            if
+                ToTarget.Magnitude
+                <
+                0.05
+            then
+
+                local Direction =
+                    GetCoffinDoorDirection(
+                        Coffin,
+                        Door,
+                        TargetPosition
+                    )
+
+                return
+                    Door,
+                    Direction
+            end
+
+            ToTarget =
+                ToTarget.Unit
+
+            ----------------------------------------------------
+            -- 当前真实门的位置记录成棺材局部坐标
+            ----------------------------------------------------
 
             local LocalDoorPosition =
                 Original:
@@ -34064,15 +34220,15 @@ CART3R_Module(
                         Door.Position
                     )
 
-            ----------------------------------------------------
-            -- 四个方向分别试一次
-            ----------------------------------------------------
-
             local BestCF =
                 Original
 
             local BestScore =
                 -math.huge
+
+            ----------------------------------------------------
+            -- 这个棺材模型只需要测试四个 90° 方向。
+            ----------------------------------------------------
 
             for _, Angle in ipairs({
                 0,
@@ -34092,30 +34248,37 @@ CART3R_Module(
                         0
                     )
 
-                local DoorWorld =
+                local DoorWorldPosition =
                     Candidate:
                         PointToWorldSpace(
                             LocalDoorPosition
                         )
 
-                local Dir =
-                    DoorWorld
+                local CandidateDirection =
+                    DoorWorldPosition
                     -
                     Candidate.Position
 
-                Dir =
+                CandidateDirection =
                     Vector3.new(
-                        Dir.X,
+                        CandidateDirection.X,
                         0,
-                        Dir.Z
+                        CandidateDirection.Z
                     )
 
-                if Dir.Magnitude > 0.01 then
+                if
+                    CandidateDirection.Magnitude
+                    >
+                    0.05
+                then
+
+                    CandidateDirection =
+                        CandidateDirection.Unit
 
                     local Score =
-                        Dir.Unit:
+                        CandidateDirection:
                             Dot(
-                                TargetDirection
+                                ToTarget
                             )
 
                     if Score > BestScore then
@@ -34129,10 +34292,30 @@ CART3R_Module(
                 end
             end
 
+            ----------------------------------------------------
+            -- 整个棺材旋转到正确方向
+            ----------------------------------------------------
+
             Coffin:
                 PivotTo(
                     BestCF
                 )
+
+            ----------------------------------------------------
+            -- 旋转以后再次从同一个 Door 实例获取方向
+            -- 不重新找门。
+            ----------------------------------------------------
+
+            local Outward =
+                GetCoffinDoorDirection(
+                    Coffin,
+                    Door,
+                    TargetPosition
+                )
+
+            return
+                Door,
+                Outward
         end
 
         --------------------------------------------------------
@@ -34187,27 +34370,39 @@ CART3R_Module(
         -- BLAST DOOR
         --------------------------------------------------------
 
+        --------------------------------------------------------
+        -- BLAST CONFIRMED DOOR
+        --
+        -- 不允许这里再次找门。
+        -- 传进来哪块 Door，就炸哪块。
+        --------------------------------------------------------
+
         local function BlastCoffinDoor(
-    Coffin,
-    Direction,
-    TowardPosition
-)
+            Coffin,
+            Door,
+            Direction
+        )
 
-            local Door =
-                FindBestCoffinDoor(
-                    Coffin
-                )
-
-            if not Door then
+            if
+                not Coffin
+                or
+                not Door
+                or
+                not Door.Parent
+            then
 
                 warn(
                     "[CART3R EDO] "
                     ..
-                    "No independent coffin door"
+                    "Confirmed coffin door missing"
                 )
 
                 return
             end
+
+            ----------------------------------------------------
+            -- 解除真实门板与棺材主体连接
+            ----------------------------------------------------
 
             DetachCoffinDoor(
                 Coffin,
@@ -34226,10 +34421,36 @@ CART3R_Module(
             Door.CanQuery =
                 false
 
+            ----------------------------------------------------
+            -- 出口方向
+            ----------------------------------------------------
+
+            if
+                not Direction
+                or
+                Direction.Magnitude
+                <
+                0.05
+            then
+
+                Direction =
+                    Door.Position
+                    -
+                    Coffin:
+                        GetPivot().Position
+
+                Direction =
+                    Vector3.new(
+                        Direction.X,
+                        0,
+                        Direction.Z
+                    )
+            end
+
             if
                 Direction.Magnitude
                 <
-                0.01
+                0.05
             then
 
                 Direction =
@@ -34244,8 +34465,17 @@ CART3R_Module(
                 Direction.Unit
 
             ----------------------------------------------------
-            -- 下一帧再施加速度，
-            -- 给 Weld 销毁一个物理帧。
+            -- 清掉原速度
+            ----------------------------------------------------
+
+            Door.AssemblyLinearVelocity =
+                Vector3.zero
+
+            Door.AssemblyAngularVelocity =
+                Vector3.zero
+
+            ----------------------------------------------------
+            -- 下一物理帧直接炸飞
             ----------------------------------------------------
 
             task.defer(
@@ -34256,6 +34486,7 @@ CART3R_Module(
                         or
                         not Door.Parent
                     then
+
                         return
                     end
 
@@ -34263,19 +34494,21 @@ CART3R_Module(
                         Direction
                         *
                         math.random(
-                            50,
+                            52,
                             62
                         )
                         +
                         Vector3.new(
                             math.random(
-                                -4,
-                                4
+                                -3,
+                                3
                             ),
+
                             math.random(
-                                20,
-                                28
+                                18,
+                                25
                             ),
+
                             math.random(
                                 -3,
                                 3
@@ -34285,13 +34518,15 @@ CART3R_Module(
                     Door.AssemblyAngularVelocity =
                         Vector3.new(
                             math.random(
-                                -16,
-                                16
+                                -14,
+                                14
                             ),
+
                             math.random(
-                                -13,
-                                13
+                                -12,
+                                12
                             ),
+
                             math.random(
                                 -18,
                                 18
@@ -34311,8 +34546,13 @@ CART3R_Module(
                         Door.Parent
                     then
 
-                        Door:
-                            Destroy()
+                        pcall(
+                            function()
+
+                                Door:
+                                    Destroy()
+                            end
+                        )
                     end
                 end
             )
@@ -35474,10 +35714,13 @@ if R6 then
                     )
 
                 ------------------------------------------------
-                -- COFFINS RISE
-                ------------------------------------------------
+-- COFFINS RISE
+------------------------------------------------
 
-                for Index =
+local CoffinMeta =
+    {}
+
+for Index =
                     1,
                     Count
                 do
@@ -35535,19 +35778,67 @@ if R6 then
                             FinalCF
                         )
 
-                    local ToPlayer =
-                        Root.Position
-                        -
-                        FinalCF.Position
+                    ------------------------------------------------
+                    -- 找一次真正的门，
+                    -- 并让真正的门朝向施术者。
+                    ------------------------------------------------
 
-                    FaceCoffinDoorToward(
-                        Coffin,
-                        ToPlayer
-                    )
+                    local ConfirmedDoor,
+                        ConfirmedOutward =
+                        FaceCoffinDoorToward(
+                            Coffin,
+                            Root.Position
+                        )
+
+                    ------------------------------------------------
+                    -- 旋转完成后的真正 CFrame
+                    ------------------------------------------------
 
                     FinalCF =
                         Coffin:
                             GetPivot()
+
+                    ------------------------------------------------
+                    -- 如果识别成功，就把门和方向保存下来。
+                    --
+                    -- 后面：
+                    -- 人物
+                    -- 炸门
+                    -- 出棺
+                    --
+                    -- 全部只用这里的数据。
+                    ------------------------------------------------
+
+                    CoffinMeta[
+                        Coffin
+                    ] = {
+
+                        Door =
+                            ConfirmedDoor,
+
+                        Outward =
+                            ConfirmedOutward,
+                    }
+
+                    if ConfirmedDoor then
+
+                        print(
+                            "[CART3R EDO] Coffin",
+                            Index,
+                            "Door =",
+                            ConfirmedDoor.Name
+                        )
+                    end
+
+                    if ConfirmedOutward then
+
+                        print(
+                            "[CART3R EDO] Coffin",
+                            Index,
+                            "Outward =",
+                            ConfirmedOutward
+                        )
+                    end
 
                     local Underground =
                         FinalCF
@@ -35683,43 +35974,28 @@ if R6 then
                             Avatar.Parent =
                                 Folder
 
-                            local CoffinCF =
-                                Coffin:
-                                    GetPivot()
-
                             ------------------------------------------------
-                            -- 棺材 -> 玩家方向
+                            -- 使用这口棺材升起时已经确认的门
                             ------------------------------------------------
 
-                            ------------------------------------------------
-                            -- 根据真正的门板确定出棺方向
-                            ------------------------------------------------
+                            local Meta =
+                                CoffinMeta[
+                                    Coffin
+                                ]
 
                             local Door =
-                                FindBestCoffinDoor(
-                                    Coffin,
-                                    Root.Position
-                                )
+                                Meta
+                                and
+                                Meta.Door
 
-                            local Outward
-
-                            if Door then
-
-                                Outward =
-                                    Door.Position
-                                    -
-                                    CoffinCF.Position
-
-                                Outward =
-                                    Vector3.new(
-                                        Outward.X,
-                                        0,
-                                        Outward.Z
-                                    )
-                            end
+                            local Outward =
+                                Meta
+                                and
+                                Meta.Outward
 
                             ------------------------------------------------
-                            -- 门结构识别失败才退回施术者方向
+                            -- 正常情况下这里一定已经有方向。
+                            -- 只有识别失败才做最后 fallback。
                             ------------------------------------------------
 
                             if
@@ -35727,7 +36003,7 @@ if R6 then
                                 or
                                 Outward.Magnitude
                                 <
-                                0.01
+                                0.05
                             then
 
                                 Outward =
@@ -35746,7 +36022,7 @@ if R6 then
                             if
                                 Outward.Magnitude
                                 <
-                                0.01
+                                0.05
                             then
 
                                 Outward =
@@ -35765,7 +36041,7 @@ if R6 then
     -
     Outward
     *
-    0.35
+    0.12
 
                             local InsideCF =
                                 CFrame.lookAt(
@@ -35806,8 +36082,19 @@ if R6 then
                                 Coffin =
                                     Coffin,
 
+                                ------------------------------------------------
+                                -- 已确认的真实门
+                                ------------------------------------------------
+
+                                Door =
+                                    Door,
+
                                 Friend =
                                     Friend,
+
+                                ------------------------------------------------
+                                -- 真实门朝外的方向
+                                ------------------------------------------------
 
                                 Outward =
                                     Outward,
@@ -35844,10 +36131,10 @@ if R6 then
                     if Data then
 
                     BlastCoffinDoor(
-                        Data.Coffin,
-                        Data.Outward,
-                        Root.Position
-                    )
+                            Data.Coffin,
+                            Data.Door,
+                            Data.Outward
+                        )
                     end
                 end
 
