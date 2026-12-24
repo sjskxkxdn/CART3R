@@ -33817,6 +33817,88 @@ CART3R_Module(
                     local Score =
                         0
 
+------------------------------------------------
+                    -- 带“柱”字 / 正面贴图的板 = 真正棺材门
+                    ------------------------------------------------
+
+                    local HasFrontMark =
+                        false
+
+                    if
+                        string.find(
+                            Part.Name,
+                            "柱",
+                            1,
+                            true
+                        )
+                    then
+
+                        HasFrontMark =
+                            true
+                    end
+
+                    for _, Child in ipairs(
+                        Part:GetDescendants()
+                    ) do
+
+                        if
+    Child:IsA("Decal")
+    or
+    Child:IsA("Texture")
+then
+
+    local ChildName =
+        string.lower(
+            Child.Name
+        )
+
+    ------------------------------------------------
+    -- 只有明显属于正面标记的贴图才优先
+    -- 普通木纹 Texture 不直接算门
+    ------------------------------------------------
+
+    if
+        string.find(
+            ChildName,
+            "柱",
+            1,
+            true
+        )
+        or
+        string.find(
+            ChildName,
+            "front",
+            1,
+            true
+        )
+        or
+        string.find(
+            ChildName,
+            "door",
+            1,
+            true
+        )
+        or
+        string.find(
+            ChildName,
+            "mark",
+            1,
+            true
+        )
+    then
+
+        HasFrontMark =
+            true
+    end
+end
+                    end
+
+                    if HasFrontMark then
+
+                        Score +=
+                            10000
+                    end
+
                     ------------------------------------------------
                     -- 名字如果明确写门，强力加分
                     ------------------------------------------------
