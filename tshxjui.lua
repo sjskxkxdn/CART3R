@@ -34365,11 +34365,11 @@ CART3R_Module(
         end
 
 --------------------------------------------------------
-        -- MAKE COFFIN HOLLOW
-        -- 把棺材内部真正掏空
+        -- CLEAR COFFIN INTERIOR
+        -- 不重建棺材，只清掉挡住内部的大块实体
         --------------------------------------------------------
 
-        local function MakeCoffinHollow(
+        local function ClearCoffinInterior(
             Coffin,
             Door,
             Outward
@@ -34395,99 +34395,6 @@ CART3R_Module(
             local CoffinCF =
                 Coffin:GetPivot()
 
-            local Success,
-                Size =
-                pcall(
-                    function()
-
-                        return
-                            Coffin:
-                                GetExtentsSize()
-                    end
-                )
-
-            if
-                not Success
-                or
-                not Size
-            then
-                return
-            end
-
-            ----------------------------------------------------
-            -- 棺材的大概尺寸
-            ----------------------------------------------------
-
-            local Width =
-                Size.X
-
-            local Height =
-                Size.Y
-
-            local Depth =
-                Size.Z
-
-            ----------------------------------------------------
-            -- 根据门朝向判断真正的前后深度
-            ----------------------------------------------------
-
-            local LocalOutward =
-                CoffinCF:
-                    VectorToObjectSpace(
-                        Outward
-                    )
-
-            if
-                math.abs(
-                    LocalOutward.X
-                )
-                >
-                math.abs(
-                    LocalOutward.Z
-                )
-            then
-
-                Width,
-                Depth =
-                    Depth,
-                    Width
-            end
-
-            ----------------------------------------------------
-            -- 空腔尺寸
-            ----------------------------------------------------
-
-            local WallThickness =
-                0.28
-
-            local InnerWidth =
-                math.max(
-                    2.4,
-                    Width
-                    -
-                    0.85
-                )
-
-            local InnerHeight =
-                math.max(
-                    4.8,
-                    Height
-                    -
-                    0.65
-                )
-
-            local InnerDepth =
-                math.max(
-                    1.4,
-                    Depth
-                    -
-                    0.80
-                )
-
-            ----------------------------------------------------
-            -- 找门所在的前平面
-            ----------------------------------------------------
-
             local DoorDepth =
                 (
                     Door.Position
@@ -34497,25 +34404,15 @@ CART3R_Module(
                     Outward
                 )
 
-            ----------------------------------------------------
-            -- 删除挡住内部空间的大块实体
-            --
-            -- 注意：
-            -- 门和门附近的零件不删
-            -- 小装饰也不删
-            ----------------------------------------------------
-
-            local ToRemove =
-                {}
+            local CoffinSize =
+                Coffin:GetExtentsSize()
 
             for _, Part in ipairs(
                 Coffin:GetDescendants()
             ) do
 
                 if
-                    Part:IsA(
-                        "BasePart"
-                    )
+                    Part:IsA("BasePart")
                     and
                     Part ~= Door
                 then
@@ -34525,23 +34422,27 @@ CART3R_Module(
                         -
                         CoffinCF.Position
 
-                    local FrontDepth =
+                    local Depth =
                         Relative:Dot(
                             Outward
                         )
 
+                    ------------------------------------------------
+                    -- 门这一层绝对不动
+                    ------------------------------------------------
+
                     local DistanceFromDoor =
                         math.abs(
-                            FrontDepth
+                            Depth
                             -
                             DoorDepth
                         )
 
-                    ------------------------------------------------
-                    -- 门这一层保留
-                    ------------------------------------------------
-
-                    if DistanceFromDoor > 0.85 then
+                    if
+                        DistanceFromDoor
+                        >
+                        0.9
+                    then
 
                         local LocalPosition =
                             CoffinCF:
@@ -34550,297 +34451,64 @@ CART3R_Module(
                                 )
 
                         ------------------------------------------------
-                        -- 接近棺材中心
+                        -- 只检查棺材中心区域
                         ------------------------------------------------
 
-                        local NearCenter =
+                        local InMiddle =
                             math.abs(
                                 LocalPosition.X
                             )
                             <
-                            Width
+                            CoffinSize.X
                             *
-                            0.32
+                            0.26
                             and
                             math.abs(
                                 LocalPosition.Y
                             )
                             <
-                            Height
+                            CoffinSize.Y
                             *
-                            0.42
+                            0.38
                             and
                             math.abs(
                                 LocalPosition.Z
                             )
                             <
-                            Depth
+                            CoffinSize.Z
                             *
-                            0.32
+                            0.28
 
                         ------------------------------------------------
-                        -- 而且尺寸明显比较大
+                        -- 只删明显的大实心块
+                        -- 小木条、装饰、外壳不动
                         ------------------------------------------------
 
-                        local LargeEnough =
-                            Part.Size.Magnitude
+                        local BigBlock =
+                            Part.Size.X
                             >
-                            math.min(
-                                Width,
-                                Height
-                            )
+                            CoffinSize.X
                             *
-                            0.75
+                            0.45
+                            and
+                            Part.Size.Y
+                            >
+                            CoffinSize.Y
+                            *
+                            0.45
 
                         if
-                            NearCenter
+                            InMiddle
                             and
-                            LargeEnough
+                            BigBlock
                         then
 
-                            table.insert(
-                                ToRemove,
-                                Part
-                            )
+                            Part:
+                                Destroy()
                         end
                     end
                 end
             end
-
-            ----------------------------------------------------
-            -- 先删中心实心块
-            ----------------------------------------------------
-
-            for _, Part in ipairs(
-                ToRemove
-            ) do
-
-                if
-                    Part
-                    and
-                    Part.Parent
-                then
-
-                    Part:
-                        Destroy()
-                end
-            end
-
-            ----------------------------------------------------
-            -- 建真正的内部壳
-            ----------------------------------------------------
-
-            local Interior =
-                Instance.new(
-                    "Model"
-                )
-
-            Interior.Name =
-                "CART3R_HollowInterior"
-
-            Interior.Parent =
-                Coffin
-
-            ----------------------------------------------------
-            -- 取原棺材颜色和材质
-            ----------------------------------------------------
-
-            local SampleColor =
-                Door.Color
-
-            local SampleMaterial =
-                Door.Material
-
-            ----------------------------------------------------
-            -- 建墙工具
-            ----------------------------------------------------
-
-            local function CreateWall(
-                Name,
-                WallSize,
-                Offset
-            )
-
-                local Part =
-                    Instance.new(
-                        "Part"
-                    )
-
-                Part.Name =
-                    Name
-
-                Part.Anchored =
-                    true
-
-                Part.CanCollide =
-                    false
-
-                Part.CanTouch =
-                    false
-
-                Part.CanQuery =
-                    false
-
-                Part.CastShadow =
-                    true
-
-                Part.Material =
-                    SampleMaterial
-
-                ------------------------------------------------
-                -- 内部稍微暗一点
-                ------------------------------------------------
-
-                Part.Color =
-                    Color3.new(
-                        SampleColor.R
-                        *
-                        0.38,
-
-                        SampleColor.G
-                        *
-                        0.38,
-
-                        SampleColor.B
-                        *
-                        0.38
-                    )
-
-                Part.Size =
-                    WallSize
-
-                Part.CFrame =
-                    CoffinCF
-                    *
-                    Offset
-
-                Part.Parent =
-                    Interior
-
-                return Part
-            end
-
-            ----------------------------------------------------
-            -- 后壁
-            ----------------------------------------------------
-
-            CreateWall(
-                "BackWall",
-
-                Vector3.new(
-                    InnerWidth,
-                    InnerHeight,
-                    WallThickness
-                ),
-
-                CFrame.new(
-                    0,
-                    0,
-                    -(
-                        InnerDepth
-                        /
-                        2
-                    )
-                )
-            )
-
-            ----------------------------------------------------
-            -- 左壁
-            ----------------------------------------------------
-
-            CreateWall(
-                "LeftWall",
-
-                Vector3.new(
-                    WallThickness,
-                    InnerHeight,
-                    InnerDepth
-                ),
-
-                CFrame.new(
-                    -(
-                        InnerWidth
-                        /
-                        2
-                    ),
-                    0,
-                    0
-                )
-            )
-
-            ----------------------------------------------------
-            -- 右壁
-            ----------------------------------------------------
-
-            CreateWall(
-                "RightWall",
-
-                Vector3.new(
-                    WallThickness,
-                    InnerHeight,
-                    InnerDepth
-                ),
-
-                CFrame.new(
-                    InnerWidth
-                    /
-                    2,
-                    0,
-                    0
-                )
-            )
-
-            ----------------------------------------------------
-            -- 顶部
-            ----------------------------------------------------
-
-            CreateWall(
-                "TopWall",
-
-                Vector3.new(
-                    InnerWidth,
-                    WallThickness,
-                    InnerDepth
-                ),
-
-                CFrame.new(
-                    0,
-                    InnerHeight
-                    /
-                    2,
-                    0
-                )
-            )
-
-            ----------------------------------------------------
-            -- 底部
-            ----------------------------------------------------
-
-            CreateWall(
-                "BottomWall",
-
-                Vector3.new(
-                    InnerWidth,
-                    WallThickness,
-                    InnerDepth
-                ),
-
-                CFrame.new(
-                    0,
-                    -(
-                        InnerHeight
-                        /
-                        2
-                    ),
-                    0
-                )
-            )
-
-            Coffin:
-                SetAttribute(
-                    "CART3RHollow",
-                    true
-                )
         end
 
 --------------------------------------------------------
@@ -35416,10 +35084,10 @@ end
         --------------------------------------------------------
 
         local EDO_SUMMON_SEAL_URL =
-            "https://staticg.sportskeeda.com/editor/2022/06/b2729-16540740783250.png?w=840"
+            ""
 
         local EDO_SUMMON_SEAL_FILE =
-            "CART3R/edo_summon_seal.png"
+    "CART3R/edo_summon_seal_v2.png"
 
         local EdoSummonSealAsset =
             nil
@@ -35464,6 +35132,14 @@ end
                                 EDO_SUMMON_SEAL_FILE
                             )
                         then
+
+if
+    EDO_SUMMON_SEAL_URL
+    ==
+    ""
+then
+    return
+end
 
                             local Data =
                                 game:
@@ -35656,13 +35332,6 @@ end
 
             Image.ImageTransparency =
                 1
-
-            Image.ImageColor3 =
-                Color3.fromRGB(
-                    20,
-                    18,
-                    17
-                )
 
             local Asset =
                 LoadEdoSummonSeal()
@@ -36976,7 +36645,8 @@ for Index =
                         )
 
 ------------------------------------------------
-                    -- 把这口棺材真正掏空
+                    -- 只清掉棺材内部挡人的实心块
+                    -- 不改变原模型颜色和形状
                     ------------------------------------------------
 
                     if
@@ -36985,12 +36655,16 @@ for Index =
                         ConfirmedOutward
                     then
 
-                        MakeCoffinHollow(
+                        ClearCoffinInterior(
                             Coffin,
                             ConfirmedDoor,
                             ConfirmedOutward
                         )
                     end
+
+------------------------------------------------
+                    -- 把这口棺材真正掏空
+                    ------------------------------------------------
 
                     ------------------------------------------------
                     -- 旋转完成后的真正 CFrame
