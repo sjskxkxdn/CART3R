@@ -33195,8 +33195,8 @@ CART3R_Module(
                             Object:
                                 Emit(
                                     math.random(
-                                        5,
-                                        8
+                                        9,
+                                        14
                                     )
                                 )
                         end
@@ -34364,6 +34364,609 @@ CART3R_Module(
                 Outward
         end
 
+--------------------------------------------------------
+        -- MAKE COFFIN HOLLOW
+        -- 把棺材内部真正掏空
+        --------------------------------------------------------
+
+        local function MakeCoffinHollow(
+            Coffin,
+            Door,
+            Outward
+        )
+
+            if
+                not Coffin
+                or
+                not Door
+                or
+                not Outward
+            then
+                return
+            end
+
+            if Outward.Magnitude < 0.05 then
+                return
+            end
+
+            Outward =
+                Outward.Unit
+
+            local CoffinCF =
+                Coffin:GetPivot()
+
+            local Success,
+                Size =
+                pcall(
+                    function()
+
+                        return
+                            Coffin:
+                                GetExtentsSize()
+                    end
+                )
+
+            if
+                not Success
+                or
+                not Size
+            then
+                return
+            end
+
+            ----------------------------------------------------
+            -- 棺材的大概尺寸
+            ----------------------------------------------------
+
+            local Width =
+                Size.X
+
+            local Height =
+                Size.Y
+
+            local Depth =
+                Size.Z
+
+            ----------------------------------------------------
+            -- 根据门朝向判断真正的前后深度
+            ----------------------------------------------------
+
+            local LocalOutward =
+                CoffinCF:
+                    VectorToObjectSpace(
+                        Outward
+                    )
+
+            if
+                math.abs(
+                    LocalOutward.X
+                )
+                >
+                math.abs(
+                    LocalOutward.Z
+                )
+            then
+
+                Width,
+                Depth =
+                    Depth,
+                    Width
+            end
+
+            ----------------------------------------------------
+            -- 空腔尺寸
+            ----------------------------------------------------
+
+            local WallThickness =
+                0.28
+
+            local InnerWidth =
+                math.max(
+                    2.4,
+                    Width
+                    -
+                    0.85
+                )
+
+            local InnerHeight =
+                math.max(
+                    4.8,
+                    Height
+                    -
+                    0.65
+                )
+
+            local InnerDepth =
+                math.max(
+                    1.4,
+                    Depth
+                    -
+                    0.80
+                )
+
+            ----------------------------------------------------
+            -- 找门所在的前平面
+            ----------------------------------------------------
+
+            local DoorDepth =
+                (
+                    Door.Position
+                    -
+                    CoffinCF.Position
+                ):Dot(
+                    Outward
+                )
+
+            ----------------------------------------------------
+            -- 删除挡住内部空间的大块实体
+            --
+            -- 注意：
+            -- 门和门附近的零件不删
+            -- 小装饰也不删
+            ----------------------------------------------------
+
+            local ToRemove =
+                {}
+
+            for _, Part in ipairs(
+                Coffin:GetDescendants()
+            ) do
+
+                if
+                    Part:IsA(
+                        "BasePart"
+                    )
+                    and
+                    Part ~= Door
+                then
+
+                    local Relative =
+                        Part.Position
+                        -
+                        CoffinCF.Position
+
+                    local FrontDepth =
+                        Relative:Dot(
+                            Outward
+                        )
+
+                    local DistanceFromDoor =
+                        math.abs(
+                            FrontDepth
+                            -
+                            DoorDepth
+                        )
+
+                    ------------------------------------------------
+                    -- 门这一层保留
+                    ------------------------------------------------
+
+                    if DistanceFromDoor > 0.85 then
+
+                        local LocalPosition =
+                            CoffinCF:
+                                PointToObjectSpace(
+                                    Part.Position
+                                )
+
+                        ------------------------------------------------
+                        -- 接近棺材中心
+                        ------------------------------------------------
+
+                        local NearCenter =
+                            math.abs(
+                                LocalPosition.X
+                            )
+                            <
+                            Width
+                            *
+                            0.32
+                            and
+                            math.abs(
+                                LocalPosition.Y
+                            )
+                            <
+                            Height
+                            *
+                            0.42
+                            and
+                            math.abs(
+                                LocalPosition.Z
+                            )
+                            <
+                            Depth
+                            *
+                            0.32
+
+                        ------------------------------------------------
+                        -- 而且尺寸明显比较大
+                        ------------------------------------------------
+
+                        local LargeEnough =
+                            Part.Size.Magnitude
+                            >
+                            math.min(
+                                Width,
+                                Height
+                            )
+                            *
+                            0.75
+
+                        if
+                            NearCenter
+                            and
+                            LargeEnough
+                        then
+
+                            table.insert(
+                                ToRemove,
+                                Part
+                            )
+                        end
+                    end
+                end
+            end
+
+            ----------------------------------------------------
+            -- 先删中心实心块
+            ----------------------------------------------------
+
+            for _, Part in ipairs(
+                ToRemove
+            ) do
+
+                if
+                    Part
+                    and
+                    Part.Parent
+                then
+
+                    Part:
+                        Destroy()
+                end
+            end
+
+            ----------------------------------------------------
+            -- 建真正的内部壳
+            ----------------------------------------------------
+
+            local Interior =
+                Instance.new(
+                    "Model"
+                )
+
+            Interior.Name =
+                "CART3R_HollowInterior"
+
+            Interior.Parent =
+                Coffin
+
+            ----------------------------------------------------
+            -- 取原棺材颜色和材质
+            ----------------------------------------------------
+
+            local SampleColor =
+                Door.Color
+
+            local SampleMaterial =
+                Door.Material
+
+            ----------------------------------------------------
+            -- 建墙工具
+            ----------------------------------------------------
+
+            local function CreateWall(
+                Name,
+                WallSize,
+                Offset
+            )
+
+                local Part =
+                    Instance.new(
+                        "Part"
+                    )
+
+                Part.Name =
+                    Name
+
+                Part.Anchored =
+                    true
+
+                Part.CanCollide =
+                    false
+
+                Part.CanTouch =
+                    false
+
+                Part.CanQuery =
+                    false
+
+                Part.CastShadow =
+                    true
+
+                Part.Material =
+                    SampleMaterial
+
+                ------------------------------------------------
+                -- 内部稍微暗一点
+                ------------------------------------------------
+
+                Part.Color =
+                    Color3.new(
+                        SampleColor.R
+                        *
+                        0.38,
+
+                        SampleColor.G
+                        *
+                        0.38,
+
+                        SampleColor.B
+                        *
+                        0.38
+                    )
+
+                Part.Size =
+                    WallSize
+
+                Part.CFrame =
+                    CoffinCF
+                    *
+                    Offset
+
+                Part.Parent =
+                    Interior
+
+                return Part
+            end
+
+            ----------------------------------------------------
+            -- 后壁
+            ----------------------------------------------------
+
+            CreateWall(
+                "BackWall",
+
+                Vector3.new(
+                    InnerWidth,
+                    InnerHeight,
+                    WallThickness
+                ),
+
+                CFrame.new(
+                    0,
+                    0,
+                    -(
+                        InnerDepth
+                        /
+                        2
+                    )
+                )
+            )
+
+            ----------------------------------------------------
+            -- 左壁
+            ----------------------------------------------------
+
+            CreateWall(
+                "LeftWall",
+
+                Vector3.new(
+                    WallThickness,
+                    InnerHeight,
+                    InnerDepth
+                ),
+
+                CFrame.new(
+                    -(
+                        InnerWidth
+                        /
+                        2
+                    ),
+                    0,
+                    0
+                )
+            )
+
+            ----------------------------------------------------
+            -- 右壁
+            ----------------------------------------------------
+
+            CreateWall(
+                "RightWall",
+
+                Vector3.new(
+                    WallThickness,
+                    InnerHeight,
+                    InnerDepth
+                ),
+
+                CFrame.new(
+                    InnerWidth
+                    /
+                    2,
+                    0,
+                    0
+                )
+            )
+
+            ----------------------------------------------------
+            -- 顶部
+            ----------------------------------------------------
+
+            CreateWall(
+                "TopWall",
+
+                Vector3.new(
+                    InnerWidth,
+                    WallThickness,
+                    InnerDepth
+                ),
+
+                CFrame.new(
+                    0,
+                    InnerHeight
+                    /
+                    2,
+                    0
+                )
+            )
+
+            ----------------------------------------------------
+            -- 底部
+            ----------------------------------------------------
+
+            CreateWall(
+                "BottomWall",
+
+                Vector3.new(
+                    InnerWidth,
+                    WallThickness,
+                    InnerDepth
+                ),
+
+                CFrame.new(
+                    0,
+                    -(
+                        InnerHeight
+                        /
+                        2
+                    ),
+                    0
+                )
+            )
+
+            Coffin:
+                SetAttribute(
+                    "CART3RHollow",
+                    true
+                )
+        end
+
+--------------------------------------------------------
+        -- GET COMPLETE DOOR ASSEMBLY
+        -- 找真正门这一整层：
+        -- 门板 + 柱字 + 门上木条 + 装饰
+        --------------------------------------------------------
+
+        local function GetCoffinDoorAssembly(
+            Coffin,
+            Door,
+            Outward
+        )
+
+            local Result = {}
+
+            if
+                not Coffin
+                or
+                not Door
+            then
+                return Result
+            end
+
+            local CoffinCF =
+                Coffin:GetPivot()
+
+            if
+                not Outward
+                or
+                Outward.Magnitude < 0.05
+            then
+
+                Outward =
+                    Door.Position
+                    -
+                    CoffinCF.Position
+
+                Outward =
+                    Vector3.new(
+                        Outward.X,
+                        0,
+                        Outward.Z
+                    )
+            end
+
+            if
+                Outward.Magnitude < 0.05
+            then
+
+                return {
+                    Door
+                }
+            end
+
+            Outward =
+                Outward.Unit
+
+            local DoorDepth =
+                (
+                    Door.Position
+                    -
+                    CoffinCF.Position
+                ):Dot(
+                    Outward
+                )
+
+            for _, Part in ipairs(
+                Coffin:GetDescendants()
+            ) do
+
+                if
+                    Part:IsA("BasePart")
+                then
+
+                    local Relative =
+                        Part.Position
+                        -
+                        CoffinCF.Position
+
+                    local Depth =
+                        Relative:Dot(
+                            Outward
+                        )
+
+                    local PlaneDifference =
+                        math.abs(
+                            Depth
+                            -
+                            DoorDepth
+                        )
+
+                    ------------------------------------------------
+                    -- 和门在同一层的零件全部算门组件
+                    ------------------------------------------------
+
+                    if
+                        PlaneDifference
+                        <=
+                        0.78
+                    then
+
+                        table.insert(
+                            Result,
+                            Part
+                        )
+                    end
+                end
+            end
+
+            if
+                not table.find(
+                    Result,
+                    Door
+                )
+            then
+
+                table.insert(
+                    Result,
+                    Door
+                )
+            end
+
+            return Result
+        end
+
         --------------------------------------------------------
         -- DETACH DOOR
         --------------------------------------------------------
@@ -34423,6 +35026,10 @@ CART3R_Module(
         -- 传进来哪块 Door，就炸哪块。
         --------------------------------------------------------
 
+        --------------------------------------------------------
+        -- BLAST COMPLETE COFFIN DOOR
+        --------------------------------------------------------
+
         local function BlastCoffinDoor(
             Coffin,
             Door,
@@ -34447,43 +35054,19 @@ CART3R_Module(
             end
 
             ----------------------------------------------------
-            -- 解除真实门板与棺材主体连接
-            ----------------------------------------------------
-
-            DetachCoffinDoor(
-                Coffin,
-                Door
-            )
-
-            Door.Anchored =
-                false
-
-            Door.CanCollide =
-                false
-
-            Door.CanTouch =
-                false
-
-            Door.CanQuery =
-                false
-
-            ----------------------------------------------------
-            -- 出口方向
+            -- 先确定门向外的方向
             ----------------------------------------------------
 
             if
                 not Direction
                 or
-                Direction.Magnitude
-                <
-                0.05
+                Direction.Magnitude < 0.05
             then
 
                 Direction =
                     Door.Position
                     -
-                    Coffin:
-                        GetPivot().Position
+                    Coffin:GetPivot().Position
 
                 Direction =
                     Vector3.new(
@@ -34494,9 +35077,7 @@ CART3R_Module(
             end
 
             if
-                Direction.Magnitude
-                <
-                0.05
+                Direction.Magnitude < 0.05
             then
 
                 Direction =
@@ -34511,94 +35092,268 @@ CART3R_Module(
                 Direction.Unit
 
             ----------------------------------------------------
-            -- 清掉原速度
+            -- 找完整门组件
             ----------------------------------------------------
 
-            Door.AssemblyLinearVelocity =
-                Vector3.zero
-
-            Door.AssemblyAngularVelocity =
-                Vector3.zero
+            local DoorAssembly =
+                GetCoffinDoorAssembly(
+                    Coffin,
+                    Door,
+                    Direction
+                )
 
             ----------------------------------------------------
-            -- 下一物理帧直接炸飞
+            -- 门、柱字、装饰全部解除焊接
+            ----------------------------------------------------
+
+            for _, DoorPart in ipairs(
+                DoorAssembly
+            ) do
+
+                if
+                    DoorPart
+                    and
+                    DoorPart.Parent
+                then
+
+                    DetachCoffinDoor(
+                        Coffin,
+                        DoorPart
+                    )
+
+                    DoorPart.Anchored =
+                        false
+
+                    DoorPart.CanCollide =
+                        false
+
+                    DoorPart.CanTouch =
+                        false
+
+                    DoorPart.CanQuery =
+                        false
+
+                    DoorPart.AssemblyLinearVelocity =
+                        Vector3.zero
+
+                    DoorPart.AssemblyAngularVelocity =
+                        Vector3.zero
+                end
+            end
+
+            ----------------------------------------------------
+            -- 下一物理帧向外掀开
             ----------------------------------------------------
 
             task.defer(
                 function()
 
-                    if
-                        not Door
-                        or
-                        not Door.Parent
-                    then
+                    for _, DoorPart in ipairs(
+                        DoorAssembly
+                    ) do
 
-                        return
+                        if
+                            DoorPart
+                            and
+                            DoorPart.Parent
+                        then
+
+                            ------------------------------------------------
+                            -- 主要力量向门外
+                            ------------------------------------------------
+
+                            DoorPart.AssemblyLinearVelocity =
+                                Direction
+                                *
+                                math.random(
+                                    47,
+                                    56
+                                )
+                                +
+                                Vector3.new(
+                                    math.random(
+                                        -4,
+                                        4
+                                    ),
+
+                                    math.random(
+                                        12,
+                                        18
+                                    ),
+
+                                    math.random(
+                                        -4,
+                                        4
+                                    )
+                                )
+
+                            ------------------------------------------------
+                            -- 加一点翻转
+                            ------------------------------------------------
+
+                            DoorPart.AssemblyAngularVelocity =
+                                Vector3.new(
+                                    math.random(
+                                        -9,
+                                        9
+                                    ),
+
+                                    math.random(
+                                        -8,
+                                        8
+                                    ),
+
+                                    math.random(
+                                        -12,
+                                        12
+                                    )
+                                )
+                        end
                     end
-
-                    Door.AssemblyLinearVelocity =
-                        Direction
-                        *
-                        math.random(
-                            52,
-                            62
-                        )
-                        +
-                        Vector3.new(
-                            math.random(
-                                -3,
-                                3
-                            ),
-
-                            math.random(
-                                18,
-                                25
-                            ),
-
-                            math.random(
-                                -3,
-                                3
-                            )
-                        )
-
-                    Door.AssemblyAngularVelocity =
-                        Vector3.new(
-                            math.random(
-                                -14,
-                                14
-                            ),
-
-                            math.random(
-                                -12,
-                                12
-                            ),
-
-                            math.random(
-                                -18,
-                                18
-                            )
-                        )
                 end
             )
 
+            ----------------------------------------------------
+            -- 4.5 秒后清理掉
+            ----------------------------------------------------
+
             task.delay(
-                5,
+                4.5,
 
                 function()
 
-                    if
-                        Door
-                        and
-                        Door.Parent
-                    then
+                    for _, DoorPart in ipairs(
+                        DoorAssembly
+                    ) do
 
-                        pcall(
-                            function()
+                        if
+                            DoorPart
+                            and
+                            DoorPart.Parent
+                        then
 
-                                Door:
-                                    Destroy()
-                            end
-                        )
+                            DoorPart:
+                                Destroy()
+                        end
+                    end
+                end
+            )
+        end
+
+--------------------------------------------------------
+        -- COFFIN DOOR CAMERA SHAKE
+        --------------------------------------------------------
+
+        local function EdoCoffinCameraShake()
+
+            local Camera =
+                workspace.CurrentCamera
+
+            if not Camera then
+                return
+            end
+
+            local RunService =
+                game:GetService(
+                    "RunService"
+                )
+
+            task.spawn(
+                function()
+
+                    local StartTime =
+                        os.clock()
+
+                    local Duration =
+                        0.25
+
+                    while true do
+
+                        local Progress =
+                            (
+                                os.clock()
+                                -
+                                StartTime
+                            )
+                            /
+                            Duration
+
+                        if Progress >= 1 then
+                            break
+                        end
+
+                        ------------------------------------------------
+                        -- 越到后面震动越弱
+                        ------------------------------------------------
+
+                        local Fade =
+                            1
+                            -
+                            Progress
+
+                        local X =
+                            (
+                                math.random()
+                                -
+                                0.5
+                            )
+                            *
+                            0.18
+                            *
+                            Fade
+
+                        local Y =
+                            (
+                                math.random()
+                                -
+                                0.5
+                            )
+                            *
+                            0.14
+                            *
+                            Fade
+
+                        local Pitch =
+                            math.rad(
+                                math.random(
+                                    -7,
+                                    7
+                                )
+                                *
+                                0.10
+                                *
+                                Fade
+                            )
+
+                        local Roll =
+                            math.rad(
+                                math.random(
+                                    -5,
+                                    5
+                                )
+                                *
+                                0.08
+                                *
+                                Fade
+                            )
+
+                        Camera.CFrame =
+                            Camera.CFrame
+                            *
+                            CFrame.new(
+                                X,
+                                Y,
+                                0
+                            )
+                            *
+                            CFrame.Angles(
+                                Pitch,
+                                0,
+                                Roll
+                            )
+
+                        RunService.RenderStepped:
+                            Wait()
                     end
                 end
             )
@@ -34654,6 +35409,373 @@ end
                 CTX.EdoTenseiState.Friends =
                     {}
             end
+
+--------------------------------------------------------
+        -- SUMMONING SEAL
+        -- 图片版通灵术印
+        --------------------------------------------------------
+
+        local EDO_SUMMON_SEAL_URL =
+            "https://staticg.sportskeeda.com/editor/2022/06/b2729-16540740783250.png?w=840"
+
+        local EDO_SUMMON_SEAL_FILE =
+            "CART3R/edo_summon_seal.png"
+
+        local EdoSummonSealAsset =
+            nil
+
+
+        local function LoadEdoSummonSeal()
+
+            if EdoSummonSealAsset then
+                return EdoSummonSealAsset
+            end
+
+            ----------------------------------------------------
+            -- executor 支持文件时下载
+            ----------------------------------------------------
+
+            if
+                writefile
+                and
+                isfile
+                and
+                getcustomasset
+            then
+
+                pcall(
+                    function()
+
+                        if
+                            not isfolder(
+                                "CART3R"
+                            )
+                            and
+                            makefolder
+                        then
+
+                            makefolder(
+                                "CART3R"
+                            )
+                        end
+
+                        if
+                            not isfile(
+                                EDO_SUMMON_SEAL_FILE
+                            )
+                        then
+
+                            local Data =
+                                game:
+                                    HttpGet(
+                                        EDO_SUMMON_SEAL_URL
+                                    )
+
+                            writefile(
+                                EDO_SUMMON_SEAL_FILE,
+                                Data
+                            )
+                        end
+
+                        EdoSummonSealAsset =
+                            getcustomasset(
+                                EDO_SUMMON_SEAL_FILE
+                            )
+                    end
+                )
+            end
+
+            return EdoSummonSealAsset
+        end
+
+
+        --------------------------------------------------------
+        -- 显示地面通灵术印
+        --------------------------------------------------------
+
+        local function SpawnEdoSummoningSeal(
+            Character,
+            ParentFolder
+        )
+
+            local Root =
+                Character
+                and
+                Character:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+
+            if not Root then
+                return
+            end
+
+            ----------------------------------------------------
+            -- 从角色前方往下找地面
+            ----------------------------------------------------
+
+            local Origin =
+                Root.Position
+                +
+                Root.CFrame.LookVector
+                *
+                1.45
+                +
+                Vector3.new(
+                    0,
+                    3,
+                    0
+                )
+
+            local Params =
+                RaycastParams.new()
+
+            Params.FilterType =
+                Enum.RaycastFilterType.Exclude
+
+            Params.FilterDescendantsInstances = {
+                Character,
+                ParentFolder,
+            }
+
+            local Result =
+                workspace:
+                    Raycast(
+                        Origin,
+                        Vector3.new(
+                            0,
+                            -12,
+                            0
+                        ),
+                        Params
+                    )
+
+            if not Result then
+                return
+            end
+
+            ----------------------------------------------------
+            -- 隐形贴地图层
+            ----------------------------------------------------
+
+            local Plane =
+                Instance.new(
+                    "Part"
+                )
+
+            Plane.Name =
+                "EdoSummoningSeal"
+
+            Plane.Anchored =
+                true
+
+            Plane.CanCollide =
+                false
+
+            Plane.CanTouch =
+                false
+
+            Plane.CanQuery =
+                false
+
+            Plane.Transparency =
+                1
+
+            Plane.Size =
+                Vector3.new(
+                    0.2,
+                    0.02,
+                    0.2
+                )
+
+            Plane.CFrame =
+                CFrame.new(
+                    Result.Position
+                    +
+                    Result.Normal
+                    *
+                    0.025
+                )
+
+            Plane.Parent =
+                ParentFolder
+
+
+            local Surface =
+                Instance.new(
+                    "SurfaceGui"
+                )
+
+            Surface.Name =
+                "SealGui"
+
+            Surface.Face =
+                Enum.NormalId.Top
+
+            Surface.AlwaysOnTop =
+                false
+
+            Surface.LightInfluence =
+                1
+
+            Surface.SizingMode =
+                Enum.SurfaceGuiSizingMode.PixelsPerStud
+
+            Surface.PixelsPerStud =
+                110
+
+            Surface.Parent =
+                Plane
+
+
+            local Image =
+                Instance.new(
+                    "ImageLabel"
+                )
+
+            Image.AnchorPoint =
+                Vector2.new(
+                    0.5,
+                    0.5
+                )
+
+            Image.Position =
+                UDim2.fromScale(
+                    0.5,
+                    0.5
+                )
+
+            Image.Size =
+                UDim2.fromScale(
+                    1,
+                    1
+                )
+
+            Image.BackgroundTransparency =
+                1
+
+            Image.ImageTransparency =
+                1
+
+            Image.ImageColor3 =
+                Color3.fromRGB(
+                    20,
+                    18,
+                    17
+                )
+
+            local Asset =
+                LoadEdoSummonSeal()
+
+            if Asset then
+
+                Image.Image =
+                    Asset
+
+            else
+
+                ------------------------------------------------
+                -- 下载失败直接不显示错误图
+                ------------------------------------------------
+
+                Plane:
+                    Destroy()
+
+                return
+            end
+
+            Image.Parent =
+                Surface
+
+
+            ----------------------------------------------------
+            -- 从手掌位置迅速铺开
+            ----------------------------------------------------
+
+            TweenService:
+                Create(
+                    Plane,
+
+                    TweenInfo.new(
+                        0.22,
+                        Enum.EasingStyle.Quart,
+                        Enum.EasingDirection.Out
+                    ),
+
+                    {
+                        Size =
+                            Vector3.new(
+                                8.5,
+                                0.02,
+                                8.5
+                            )
+                    }
+                ):
+                Play()
+
+
+            TweenService:
+                Create(
+                    Image,
+
+                    TweenInfo.new(
+                        0.17,
+                        Enum.EasingStyle.Quad,
+                        Enum.EasingDirection.Out
+                    ),
+
+                    {
+                        ImageTransparency =
+                            0.08
+                    }
+                ):
+                Play()
+
+
+            ----------------------------------------------------
+            -- 棺材起来以后淡掉
+            ----------------------------------------------------
+
+            task.delay(
+                1.55,
+
+                function()
+
+                    if
+                        not Plane
+                        or
+                        not Plane.Parent
+                    then
+                        return
+                    end
+
+                    TweenService:
+                        Create(
+                            Image,
+
+                            TweenInfo.new(
+                                0.45
+                            ),
+
+                            {
+                                ImageTransparency =
+                                    1
+                            }
+                        ):
+                        Play()
+
+                    task.wait(
+                        0.48
+                    )
+
+                    if Plane then
+
+                        Plane:
+                            Destroy()
+                    end
+                end
+            )
+        end
 
 --------------------------------------------------------
         -- CASTER SUMMONING POSE
@@ -35729,6 +36851,23 @@ if R6 then
                     RestoreCasterPose
 
                 ------------------------------------------------
+                -- 手按地以后展开通灵术印
+                ------------------------------------------------
+
+                SpawnEdoSummoningSeal(
+                    Character,
+                    Folder
+                )
+
+                ------------------------------------------------
+                -- 让术式先出现一下
+                ------------------------------------------------
+
+                task.wait(
+                    0.16
+                )
+
+                ------------------------------------------------
                 -- FORMATION
                 ------------------------------------------------
 
@@ -35835,6 +36974,23 @@ for Index =
                             Coffin,
                             Root.Position
                         )
+
+------------------------------------------------
+                    -- 把这口棺材真正掏空
+                    ------------------------------------------------
+
+                    if
+                        ConfirmedDoor
+                        and
+                        ConfirmedOutward
+                    then
+
+                        MakeCoffinHollow(
+                            Coffin,
+                            ConfirmedDoor,
+                            ConfirmedOutward
+                        )
+                    end
 
                     ------------------------------------------------
                     -- 旋转完成后的真正 CFrame
@@ -36094,7 +37250,7 @@ for Index =
                                 -
                                 Outward
                                 *
-                                0.12
+                                0.95
 
                             local InsideCF =
                                 CFrame.lookAt(
@@ -36168,35 +37324,41 @@ for Index =
                 )
 
                 ------------------------------------------------
-                -- DOORS EXPLODE
-                ------------------------------------------------
+-- DOORS EXPLODE
+------------------------------------------------
 
-                for Index =
-                    1,
-                    Count
-                do
+for Index =
+    1,
+    Count
+do
 
-                    local Data =
-                        SummonData[
-                            Index
-                        ]
+    local Data =
+        SummonData[
+            Index
+        ]
 
-                    if Data then
+    if Data then
 
-                    BlastCoffinDoor(
-                            Data.Coffin,
-                            Data.Door,
-                            Data.Outward
-                        )
-                    end
-                end
+        BlastCoffinDoor(
+            Data.Coffin,
+            Data.Door,
+            Data.Outward
+        )
+    end
+end
 
-                ------------------------------------------------
-                -- 门先飞出去一点
-                ------------------------------------------------
+------------------------------------------------
+-- 四口棺材爆门时只震一次
+------------------------------------------------
+
+EdoCoffinCameraShake()
+
+------------------------------------------------
+-- 门先飞出去一点
+------------------------------------------------
 
                 task.wait(
-                    0.28
+                    0.38
                 )
 
                 ------------------------------------------------
