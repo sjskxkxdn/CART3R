@@ -36601,7 +36601,7 @@ for Index =
                         *
                         CFrame.new(
                             X,
-                            0.65,
+                            0.85,
                             0
                         )
 
