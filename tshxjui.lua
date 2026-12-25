@@ -17102,6 +17102,1300 @@ CART3R_Module(
         CTX.MusicAssetCache = {}
         CTX.MusicCoverCache = {}
 
+--------------------------------------------------------
+-- CART3R HYBRID MUSIC
+-- 灰音乐盒子 + 天幕
+--------------------------------------------------------
+
+CTX.MusicSource = "hybrid"
+CTX.MusicSearchPage = 1
+CTX.MusicSearchLimit = 30
+CTX.MusicLastQuery = ""
+
+CTX.MusicQuality = "exhigh"
+
+CTX.MusicGDAPI =
+    "https://music-api.gdstudio.xyz/api.php"
+
+CTX.MusicGDCache = {}
+CTX.MusicGDLastRequestAt = 0
+CTX.MusicGDBlockedUntil = 0
+
+--------------------------------------------------------
+-- 网易云账号
+--------------------------------------------------------
+
+CTX.MusicSession = {
+    musicU = nil,
+    csrf = nil,
+    loggedIn = false,
+}
+
+CTX.MUSIC_SESSION_FILE =
+    "CART3R/music-session.json"
+
+CTX.GetNeteaseCookie =
+    function()
+
+        local Parts = {}
+
+        if
+            CTX.MusicSession.musicU
+            and
+            CTX.MusicSession.musicU ~= ""
+        then
+
+            Parts[#Parts + 1] =
+                "MUSIC_U="
+                ..
+                tostring(
+                    CTX.MusicSession.musicU
+                )
+        end
+
+        if
+            CTX.MusicSession.csrf
+            and
+            CTX.MusicSession.csrf ~= ""
+        then
+
+            Parts[#Parts + 1] =
+                "__csrf="
+                ..
+                tostring(
+                    CTX.MusicSession.csrf
+                )
+        end
+
+        return
+            table.concat(
+                Parts,
+                "; "
+            )
+    end
+
+CTX.SaveMusicSession =
+    function()
+
+        if
+            type(writefile)
+            ~=
+            "function"
+        then
+            return
+        end
+
+        pcall(
+            function()
+
+                if
+                    type(makefolder)
+                    ==
+                    "function"
+                    and
+                    type(isfolder)
+                    ==
+                    "function"
+                    and
+                    not isfolder("CART3R")
+                then
+
+                    makefolder(
+                        "CART3R"
+                    )
+                end
+
+                writefile(
+                    CTX.MUSIC_SESSION_FILE,
+
+                    HttpService:
+                        JSONEncode({
+                            musicU =
+                                CTX.MusicSession.musicU,
+
+                            csrf =
+                                CTX.MusicSession.csrf,
+                        })
+                )
+
+            end
+        )
+    end
+
+CTX.LoadMusicSession =
+    function()
+
+        if
+            type(isfile)
+            ~=
+            "function"
+            or
+            type(readfile)
+            ~=
+            "function"
+        then
+            return
+        end
+
+        if
+            not isfile(
+                CTX.MUSIC_SESSION_FILE
+            )
+        then
+            return
+        end
+
+        pcall(
+            function()
+
+                local Data =
+                    HttpService:
+                        JSONDecode(
+                            readfile(
+                                CTX.MUSIC_SESSION_FILE
+                            )
+                        )
+
+                if type(Data) == "table" then
+
+                    CTX.MusicSession.musicU =
+                        Data.musicU
+
+                    CTX.MusicSession.csrf =
+                        Data.csrf
+
+                    CTX.MusicSession.loggedIn =
+                        type(
+                            Data.musicU
+                        )
+                        ==
+                        "string"
+                        and
+                        Data.musicU
+                        ~=
+                        ""
+                end
+            end
+        )
+    end
+
+CTX.SetMusicCookie =
+    function(Text)
+
+        Text =
+            tostring(
+                Text
+                or
+                ""
+            )
+
+        local MusicU =
+            Text:
+                match(
+                    "MUSIC_U=([^;%s]+)"
+                )
+            or
+            Text:
+                match(
+                    "^([^;%s]+)$"
+                )
+
+        local CSRF =
+            Text:
+                match(
+                    "__csrf=([^;%s]+)"
+                )
+
+        if
+            not MusicU
+            or
+            MusicU == ""
+        then
+            return false
+        end
+
+        CTX.MusicSession.musicU =
+            MusicU
+
+        if
+            CSRF
+            and
+            CSRF ~= ""
+        then
+
+            CTX.MusicSession.csrf =
+                CSRF
+        end
+
+        CTX.MusicSession.loggedIn =
+            true
+
+        CTX.SaveMusicSession()
+
+        return true
+    end
+
+CTX.LoadMusicSession()
+
+--------------------------------------------------------
+-- 获取当前音乐源
+--------------------------------------------------------
+
+CTX.GetMusicSource =
+    function()
+
+        local Option =
+            Library.Options.MusicSource
+
+        local Value =
+            Option
+            and
+            tostring(
+                Option.Value
+                or
+                ""
+            )
+            or
+            ""
+
+        local Map = {
+
+            ["智能混合"] =
+                "hybrid",
+
+            ["网易云"] =
+                "netease",
+
+            ["Joox"] =
+                "joox",
+
+            ["Bilibili"] =
+                "bilibili",
+        }
+
+        CTX.MusicSource =
+            Map[Value]
+            or
+            CTX.MusicSource
+            or
+            "hybrid"
+
+        return
+            CTX.MusicSource
+    end
+
+--------------------------------------------------------
+-- 音质
+--------------------------------------------------------
+
+CTX.GetMusicQuality =
+    function()
+
+        local Option =
+            Library.Options.MusicQuality
+
+        local Value =
+            Option
+            and
+            tostring(
+                Option.Value
+                or
+                ""
+            )
+            or
+            ""
+
+        local Map = {
+
+            ["Hi-Res（自动回退）"] =
+                "hires",
+
+            ["无损（自动回退）"] =
+                "lossless",
+
+            ["极高 320K"] =
+                "exhigh",
+
+            ["较高 192K"] =
+                "higher",
+
+            ["标准 128K"] =
+                "standard",
+        }
+
+        CTX.MusicQuality =
+            Map[Value]
+            or
+            CTX.MusicQuality
+            or
+            "exhigh"
+
+        return
+            CTX.MusicQuality
+    end
+
+--------------------------------------------------------
+-- 检测真正音频格式
+--------------------------------------------------------
+
+CTX.DetectMusicAudioFormat =
+    function(Bytes)
+
+        if
+            type(Bytes)
+            ~=
+            "string"
+            or
+            #Bytes < 4
+        then
+            return nil
+        end
+
+        local Head =
+            Bytes:
+                sub(
+                    1,
+                    12
+                )
+
+        if
+            Head:
+                sub(
+                    1,
+                    4
+                )
+            ==
+            "RIFF"
+            and
+            Head:
+                sub(
+                    9,
+                    12
+                )
+            ==
+            "WAVE"
+        then
+
+            return "wav"
+        end
+
+        if
+            Head:
+                sub(
+                    1,
+                    4
+                )
+            ==
+            "OggS"
+        then
+
+            return "ogg"
+        end
+
+        if
+            Head:
+                sub(
+                    1,
+                    4
+                )
+            ==
+            "fLaC"
+        then
+
+            return "flac"
+        end
+
+        if
+            Head:
+                sub(
+                    1,
+                    3
+                )
+            ==
+            "ID3"
+        then
+
+            return "mp3"
+        end
+
+        local A,
+            B =
+            Bytes:
+                byte(
+                    1,
+                    2
+                )
+
+        if
+            A == 255
+            and
+            B
+        then
+
+            if
+                B == 241
+                or
+                B == 249
+            then
+
+                return "aac"
+            end
+
+            if B >= 224 then
+
+                return "mp3"
+            end
+        end
+
+        return nil
+    end
+
+--------------------------------------------------------
+-- GD STUDIO
+--------------------------------------------------------
+
+CTX.MusicGDRequest =
+    function(Params)
+
+        Params =
+            Params
+            or
+            {}
+
+        local Keys = {}
+
+        for Key in pairs(Params) do
+
+            Keys[
+                #Keys + 1
+            ] =
+                Key
+        end
+
+        table.sort(
+            Keys
+        )
+
+        local Query = {}
+
+        for _,
+            Key
+        in ipairs(Keys) do
+
+            Query[
+                #Query + 1
+            ] =
+                HttpService:
+                    UrlEncode(
+                        tostring(Key)
+                    )
+                ..
+                "="
+                ..
+                HttpService:
+                    UrlEncode(
+                        tostring(
+                            Params[
+                                Key
+                            ]
+                        )
+                    )
+        end
+
+        local URL =
+            CTX.MusicGDAPI
+            ..
+            "?"
+            ..
+            table.concat(
+                Query,
+                "&"
+            )
+
+        local Cached =
+            CTX.MusicGDCache[
+                URL
+            ]
+
+        if
+            Cached
+            and
+            Cached.expires
+            >
+            os.clock()
+        then
+
+            return
+                Cached.data
+        end
+
+        if
+            os.clock()
+            <
+            (
+                CTX.MusicGDBlockedUntil
+                or
+                0
+            )
+        then
+
+            error(
+                "GD Studio 正在冷却",
+                0
+            )
+        end
+
+        local Delay =
+            os.clock()
+            -
+            (
+                CTX.MusicGDLastRequestAt
+                or
+                0
+            )
+
+        if Delay < 0.3 then
+
+            task.wait(
+                0.3
+                -
+                Delay
+            )
+        end
+
+        CTX.MusicGDLastRequestAt =
+            os.clock()
+
+        local Request =
+            CTX.GetExecutorRequest()
+
+        local Body
+
+        if
+            type(Request)
+            ==
+            "function"
+        then
+
+            local Success,
+                Response =
+                pcall(
+                    Request,
+
+                    {
+                        Url =
+                            URL,
+
+                        Method =
+                            "GET",
+
+                        Headers = {
+
+                            ["User-Agent"] =
+                                "Mozilla/5.0",
+
+                            ["Referer"] =
+                                "https://music.gdstudio.xyz/",
+
+                            ["Accept"] =
+                                "application/json, text/plain, */*",
+                        },
+                    }
+                )
+
+            local Status =
+                Success
+                and
+                type(Response)
+                ==
+                "table"
+                and
+                tonumber(
+                    Response.StatusCode
+                    or
+                    Response.Status
+                )
+
+            if
+                Status == 429
+                or
+                Status == 503
+                or
+                Status == 521
+                or
+                Status == 522
+                or
+                Status == 524
+            then
+
+                CTX.MusicGDBlockedUntil =
+                    os.clock()
+                    +
+                    10
+
+                error(
+                    "GD Studio 暂时限流 HTTP "
+                    ..
+                    tostring(Status),
+                    0
+                )
+            end
+
+            if
+                Success
+                and
+                type(Response)
+                ==
+                "table"
+            then
+
+                Body =
+                    Response.Body
+                    or
+                    Response.body
+            end
+        end
+
+        if
+            type(Body)
+            ~=
+            "string"
+            or
+            Body == ""
+        then
+
+            Body =
+                game:
+                    HttpGet(
+                        URL
+                    )
+        end
+
+        local Success,
+            Data =
+            pcall(
+                function()
+
+                    return
+                        HttpService:
+                            JSONDecode(
+                                Body
+                            )
+
+                end
+            )
+
+        if
+            not Success
+            or
+            type(Data)
+            ~=
+            "table"
+        then
+
+            error(
+                "GD Studio 返回异常",
+                0
+            )
+        end
+
+        CTX.MusicGDCache[
+            URL
+        ] = {
+
+            data =
+                Data,
+
+            expires =
+                os.clock()
+                +
+                15,
+        }
+
+        return Data
+    end
+
+--------------------------------------------------------
+-- 格式化 GD 搜索结果
+--------------------------------------------------------
+
+CTX.NormalizeGDSong =
+    function(Item, Source)
+
+        local Artist =
+            Item.artist
+
+        if
+            type(Artist)
+            ==
+            "table"
+        then
+
+            local Names = {}
+
+            for _,
+                Value
+            in ipairs(Artist) do
+
+                Names[
+                    #Names + 1
+                ] =
+                    type(Value)
+                    ==
+                    "table"
+                    and
+                    tostring(
+                        Value.name
+                        or
+                        ""
+                    )
+                    or
+                    tostring(Value)
+            end
+
+            Artist =
+                table.concat(
+                    Names,
+                    " / "
+                )
+        end
+
+        return {
+
+            id =
+                tostring(
+                    Item.id
+                ),
+
+            name =
+                Item.name
+                or
+                "未命名歌曲",
+
+            artist =
+                tostring(
+                    Artist
+                    or
+                    ""
+                ),
+
+            album =
+                Item.album,
+
+            cover =
+                Item.pic
+                or
+                Item.pic_url
+                or
+                Item.cover,
+
+            pic_id =
+                Item.pic_id,
+
+            lyric_id =
+                Item.lyric_id,
+
+            duration =
+                tonumber(
+                    Item.duration
+                    or
+                    Item.dt
+                    or
+                    0
+                )
+                or
+                0,
+
+            source =
+                Item.source
+                or
+                Source
+                or
+                "netease",
+
+            fromGD =
+                true,
+        }
+    end
+
+--------------------------------------------------------
+-- 多源搜索
+--------------------------------------------------------
+
+CTX.SearchHybridMusic =
+    function(Query, Page, Source)
+
+        Query =
+            tostring(
+                Query
+                or
+                ""
+            ):
+                match(
+                    "^%s*(.-)%s*$"
+                )
+
+        if Query == "" then
+
+            return {}
+        end
+
+        Page =
+            math.max(
+                1,
+                tonumber(
+                    Page
+                    or
+                    1
+                )
+                or
+                1
+            )
+
+        Source =
+            Source
+            or
+            CTX.GetMusicSource()
+
+        CTX.MusicSearchPage =
+            Page
+
+        CTX.MusicLastQuery =
+            Query
+
+        local Limit =
+            CTX.MusicSearchLimit
+            or
+            30
+
+        local Results = {}
+        local Seen = {}
+
+        local function Add(Result)
+
+            if
+                not Result
+                or
+                not Result.id
+            then
+                return
+            end
+
+            local Key =
+                tostring(
+                    Result.source
+                    or
+                    "netease"
+                )
+                ..
+                ":"
+                ..
+                tostring(
+                    Result.id
+                )
+
+            if Seen[Key] then
+                return
+            end
+
+            Seen[Key] =
+                true
+
+            Results[
+                #Results + 1
+            ] =
+                Result
+        end
+
+        local function SearchNetease()
+
+            local Offset =
+                (
+                    Page
+                    -
+                    1
+                )
+                *
+                Limit
+
+            local Params =
+                "s="
+                ..
+                HttpService:
+                    UrlEncode(
+                        Query
+                    )
+                ..
+                "&type=1&offset="
+                ..
+                tostring(
+                    Offset
+                )
+                ..
+                "&limit="
+                ..
+                tostring(
+                    Limit
+                )
+
+            local Paths = {
+
+                "/api/cloudsearch/pc?"
+                ..
+                Params,
+
+                "/api/search/get/web?"
+                ..
+                Params,
+
+                "/api/search/get?"
+                ..
+                Params,
+            }
+
+            for _,
+                Path
+            in ipairs(Paths) do
+
+                local Success,
+                    Data =
+                    pcall(
+                        CTX.MusicJson,
+                        Path
+                    )
+
+                if
+                    Success
+                    and
+                    Data.result
+                    and
+                    type(
+                        Data.result.songs
+                    )
+                    ==
+                    "table"
+                then
+
+                    for _,
+                        Song
+                    in ipairs(
+                        Data.result.songs
+                    ) do
+
+                        local Result =
+                            CTX.NormalizeNeteaseSong(
+                                Song
+                            )
+
+                        Result.source =
+                            "netease"
+
+                        Add(
+                            Result
+                        )
+                    end
+
+                    return
+                end
+            end
+        end
+
+        local function SearchGD(GDSource)
+
+            local Success,
+                Data =
+                pcall(
+                    CTX.MusicGDRequest,
+
+                    {
+                        types =
+                            "search",
+
+                        source =
+                            GDSource,
+
+                        name =
+                            Query,
+
+                        count =
+                            Limit,
+
+                        pages =
+                            Page,
+                    }
+                )
+
+            if
+                not Success
+                or
+                type(Data)
+                ~=
+                "table"
+            then
+                return
+            end
+
+            local List =
+                Data.data
+                or
+                Data.result
+                or
+                Data
+
+            if type(List) ~= "table" then
+                return
+            end
+
+            for _,
+                Item
+            in ipairs(List) do
+
+                Add(
+                    CTX.NormalizeGDSong(
+                        Item,
+                        GDSource
+                    )
+                )
+            end
+        end
+
+        if Source == "netease" then
+
+            SearchNetease()
+
+        elseif Source == "joox" then
+
+            SearchGD(
+                "joox"
+            )
+
+        elseif Source == "bilibili" then
+
+            SearchGD(
+                "bilibili"
+            )
+
+        else
+
+            -- 智能混合
+            SearchNetease()
+
+            SearchGD(
+                "joox"
+            )
+
+            SearchGD(
+                "bilibili"
+            )
+        end
+
+        return Results
+    end
+
+--------------------------------------------------------
+-- 网易云高音质自动降级
+--------------------------------------------------------
+
+CTX.GetNeteasePlayableEntry =
+    function(SongId)
+
+        local Quality =
+            CTX.GetMusicQuality()
+
+        local Orders = {
+
+            hires = {
+                "hires",
+                "lossless",
+                "exhigh",
+                "higher",
+                "standard",
+            },
+
+            lossless = {
+                "lossless",
+                "exhigh",
+                "higher",
+                "standard",
+            },
+
+            exhigh = {
+                "exhigh",
+                "higher",
+                "standard",
+            },
+
+            higher = {
+                "higher",
+                "standard",
+            },
+
+            standard = {
+                "standard",
+            },
+        }
+
+        local Formats = {
+
+            hires =
+                "flac",
+
+            lossless =
+                "flac",
+
+            exhigh =
+                "mp3",
+
+            higher =
+                "mp3",
+
+            standard =
+                "mp3",
+        }
+
+        for _,
+            Level
+        in ipairs(
+            Orders[Quality]
+            or
+            Orders.exhigh
+        ) do
+
+            local Path =
+                "/api/song/enhance/player/url/v1?ids=%5B"
+                ..
+                tostring(
+                    SongId
+                )
+                ..
+                "%5D&level="
+                ..
+                Level
+                ..
+                "&encodeType="
+                ..
+                Formats[Level]
+
+            local Success,
+                Data =
+                pcall(
+                    CTX.MusicJson,
+                    Path
+                )
+
+            if Success then
+
+                local Entry =
+                    Data.data
+                    and
+                    Data.data[1]
+
+                if
+                    Entry
+                    and
+                    Entry.url
+                    and
+                    Entry.url ~= ""
+                then
+
+                    Entry._level =
+                        Level
+
+                    return Entry
+                end
+            end
+        end
+
+        return nil
+    end
+
+--------------------------------------------------------
+-- GD 播放地址
+--------------------------------------------------------
+
+CTX.GetGDPlayableEntry =
+    function(Result)
+
+        local Quality =
+            CTX.GetMusicQuality()
+
+        local BR = {
+
+            hires =
+                320,
+
+            lossless =
+                320,
+
+            exhigh =
+                320,
+
+            higher =
+                192,
+
+            standard =
+                128,
+        }
+
+        local Data =
+            CTX.MusicGDRequest({
+
+                types =
+                    "url",
+
+                source =
+                    Result.source
+                    or
+                    "netease",
+
+                id =
+                    Result.id,
+
+                br =
+                    BR[Quality]
+                    or
+                    320,
+            })
+
+        if
+            type(Data)
+            ==
+            "table"
+            and
+            type(Data.url)
+            ==
+            "string"
+            and
+            Data.url:
+                match(
+                    "^https?://"
+                )
+        then
+
+            return {
+
+                url =
+                    Data.url,
+
+                br =
+                    Data.br,
+
+                _level =
+                    "GD "
+                    ..
+                    tostring(
+                        BR[Quality]
+                        or
+                        320
+                    )
+                    ..
+                    "K",
+            }
+        end
+
+        return nil
+    end
+
         --------------------------------------------------------
         -- EXECUTOR
         --------------------------------------------------------
@@ -17709,6 +19003,9 @@ CART3R_Module(
 
                             ["User-Agent"] =
                                 "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36",
+
+["Cookie"] =
+    CTX.GetNeteaseCookie(),
                         },
                     }
 
@@ -18936,6 +20233,496 @@ local Params =
         CTX.PlayPipedResult =
             CTX.PlayNeteaseResult
 
+--------------------------------------------------------
+-- HYBRID PLAYER
+--------------------------------------------------------
+
+CTX.PlayNeteaseResult =
+    function(Result, Index)
+
+        if
+            not Result
+            or
+            not Result.id
+        then
+            return
+        end
+
+        CTX.CurrentRobloxMusicId =
+            nil
+
+        CTX.MusicPlayGeneration +=
+            1
+
+        local Generation =
+            CTX.MusicPlayGeneration
+
+        if Index then
+
+            CTX.MusicState.QueueIndex =
+                Index
+        end
+
+        Result.source =
+            Result.source
+            or
+            "netease"
+
+        CTX.MusicState.Loading =
+            true
+
+        CTX.MusicState.Loaded =
+            false
+
+        CTX.MusicState.WantsPlay =
+            true
+
+        CTX.MusicState.Ended =
+            false
+
+        CTX.MusicState.Playing =
+            false
+
+        CTX.MusicState.CurrentResult =
+            Result
+
+        CTX.MusicState.CurrentSource =
+            Result.source
+
+        CTX.MusicState.CurrentTitle =
+            Result.name
+            or
+            "音乐"
+
+        CTX.MusicState.CurrentUploader =
+            Result.artist
+            or
+            ""
+
+        CTX.MusicState.CurrentVideoId =
+            tostring(
+                Result.id
+            )
+
+        CTX.MusicState.Duration =
+            tonumber(
+                Result.duration
+            )
+            or
+            0
+
+        pcall(
+            function()
+
+                CTX.MusicSound:
+                    Stop()
+            end
+        )
+
+        CTX.MusicSound.SoundId =
+            ""
+
+        CTX.SetMusicCoverAsset(
+            ""
+        )
+
+        CTX.SetMusicStatus(
+            "状态：正在解析 "
+            ..
+            tostring(
+                Result.source
+            )
+            ..
+            " 音源..."
+        )
+
+        task.spawn(
+            function()
+
+                local Success,
+                    ErrorMessage =
+                    pcall(
+                        function()
+
+                            ------------------------------------------------
+                            -- 封面
+                            ------------------------------------------------
+
+                            if
+                                Result.cover
+                                and
+                                Result.cover
+                                ~= ""
+                            then
+
+                                CTX.LoadMusicCover(
+                                    Result.cover,
+                                    Generation,
+                                    tostring(
+                                        Result.source
+                                    )
+                                    ..
+                                    "-"
+                                    ..
+                                    tostring(
+                                        Result.id
+                                    )
+                                )
+                            end
+
+                            ------------------------------------------------
+                            -- 获取播放 URL
+                            ------------------------------------------------
+
+                            local Entry
+
+                            if
+                                Result.source
+                                ==
+                                "netease"
+                            then
+
+                                Entry =
+                                    CTX.GetNeteasePlayableEntry(
+                                        Result.id
+                                    )
+
+                                if not Entry then
+
+                                    CTX.SetMusicStatus(
+                                        "状态：网易云直连失败，尝试备用源..."
+                                    )
+
+                                    Entry =
+                                        CTX.GetGDPlayableEntry(
+                                            Result
+                                        )
+                                end
+
+                            else
+
+                                Entry =
+                                    CTX.GetGDPlayableEntry(
+                                        Result
+                                    )
+                            end
+
+                            if
+                                Generation
+                                ~=
+                                CTX.MusicPlayGeneration
+                            then
+                                return
+                            end
+
+                            if
+                                not Entry
+                                or
+                                not Entry.url
+                            then
+
+                                error(
+                                    "没有可用播放地址",
+                                    0
+                                )
+                            end
+
+                            ------------------------------------------------
+                            -- 下载
+                            ------------------------------------------------
+
+                            CTX.SetMusicStatus(
+                                "状态：正在下载音乐..."
+                            )
+
+                            local Bytes =
+                                CTX.MusicHttp(
+                                    tostring(
+                                        Entry.url
+                                    ):
+                                        gsub(
+                                            "^http:",
+                                            "https:"
+                                        ),
+
+                                    true
+                                )
+
+                            if
+                                Generation
+                                ~=
+                                CTX.MusicPlayGeneration
+                            then
+                                return
+                            end
+
+                            ------------------------------------------------
+                            -- 自动识别格式
+                            ------------------------------------------------
+
+                            local Extension =
+                                CTX.DetectMusicAudioFormat(
+                                    Bytes
+                                )
+
+                            if not Extension then
+
+                                error(
+                                    "下载结果不是有效音频",
+                                    0
+                                )
+                            end
+
+                            ------------------------------------------------
+                            -- FLAC Roblox 兼容不好
+                            -- 自动回 320K MP3
+                            ------------------------------------------------
+
+                            if
+                                Extension
+                                ==
+                                "flac"
+                                and
+                                Result.source
+                                ==
+                                "netease"
+                            then
+
+                                CTX.SetMusicStatus(
+                                    "状态：无损格式不兼容，自动回退 320K..."
+                                )
+
+                                local OldQuality =
+                                    CTX.MusicQuality
+
+                                CTX.MusicQuality =
+                                    "exhigh"
+
+                                local MP3 =
+                                    CTX.GetNeteasePlayableEntry(
+                                        Result.id
+                                    )
+
+                                CTX.MusicQuality =
+                                    OldQuality
+
+                                if
+                                    not MP3
+                                    or
+                                    not MP3.url
+                                then
+
+                                    error(
+                                        "320K 回退失败",
+                                        0
+                                    )
+                                end
+
+                                Bytes =
+                                    CTX.MusicHttp(
+                                        tostring(
+                                            MP3.url
+                                        ):
+                                            gsub(
+                                                "^http:",
+                                                "https:"
+                                            ),
+
+                                        true
+                                    )
+
+                                Extension =
+                                    CTX.DetectMusicAudioFormat(
+                                        Bytes
+                                    )
+
+                                Entry =
+                                    MP3
+                            end
+
+                            ------------------------------------------------
+                            -- 独立缓存
+                            ------------------------------------------------
+
+                            local CacheKey =
+                                tostring(
+                                    Result.source
+                                )
+                                ..
+                                "-"
+                                ..
+                                tostring(
+                                    Result.id
+                                )
+                                ..
+                                "-"
+                                ..
+                                tostring(
+                                    Entry._level
+                                    or
+                                    Entry.br
+                                    or
+                                    "auto"
+                                )
+
+                            local Asset =
+                                CTX.MusicAssetCache[
+                                    CacheKey
+                                ]
+
+                            local FilePath
+
+                            if not Asset then
+
+                                Asset,
+                                FilePath =
+                                    CTX.SaveMusicBinary(
+
+                                        "song-"
+                                        ..
+                                        CacheKey:
+                                            gsub(
+                                                "[^%w%-%_]",
+                                                "_"
+                                            )
+                                        ..
+                                        "."
+                                        ..
+                                        Extension,
+
+                                        Bytes
+                                    )
+
+                                CTX.MusicAssetCache[
+                                    CacheKey
+                                ] =
+                                    Asset
+                            end
+
+                            if
+                                Generation
+                                ~=
+                                CTX.MusicPlayGeneration
+                            then
+                                return
+                            end
+
+                            CTX.MusicState.CurrentFile =
+                                FilePath
+
+                            CTX.MusicState.CurrentQuality =
+                                Entry._level
+                                or
+                                Entry.br
+                                or
+                                "auto"
+
+                            CTX.MusicSound.SoundId =
+                                Asset
+
+                            ------------------------------------------------
+                            -- 等待加载
+                            ------------------------------------------------
+
+                            local Waited = 0
+
+                            while
+                                Generation
+                                ==
+                                CTX.MusicPlayGeneration
+                                and
+                                not CTX.MusicSound.IsLoaded
+                                and
+                                Waited < 15
+                            do
+
+                                Waited +=
+                                    task.wait(
+                                        0.1
+                                    )
+                            end
+
+                            if
+                                not CTX.MusicSound.IsLoaded
+                            then
+
+                                error(
+                                    "音乐加载超时",
+                                    0
+                                )
+                            end
+
+                            CTX.MusicState.Loading =
+                                false
+
+                            CTX.MusicState.Loaded =
+                                true
+
+                            CTX.MusicState.Ended =
+                                false
+
+                            CTX.MusicSound:
+                                Play()
+
+                            CTX.MusicState.Playing =
+                                true
+
+                            CTX.SetMusicStatus(
+                                "状态：正在播放 · "
+                                ..
+                                tostring(
+                                    Result.source
+                                )
+                                ..
+                                " · "
+                                ..
+                                tostring(
+                                    CTX.MusicState.CurrentQuality
+                                )
+                            )
+
+                        end
+                    )
+
+                if
+                    Generation
+                    ~=
+                    CTX.MusicPlayGeneration
+                then
+                    return
+                end
+
+                if not Success then
+
+                    CTX.MusicState.Loading =
+                        false
+
+                    CTX.MusicState.Loaded =
+                        false
+
+                    CTX.MusicState.Playing =
+                        false
+
+                    CTX.SetMusicStatus(
+                        "状态：播放失败"
+                    )
+
+                    CTX.Notify(
+                        "音乐播放失败",
+                        tostring(
+                            ErrorMessage
+                        ),
+                        "triangle-alert",
+                        6
+                    )
+                end
+            end
+        )
+    end
+
+CTX.PlayPipedResult =
+    CTX.PlayNeteaseResult
+
         --------------------------------------------------------
         -- PLAY / PAUSE
         --------------------------------------------------------
@@ -19311,6 +21098,54 @@ local MusicRight =
         -- SEARCH INPUT
         --------------------------------------------------------
 
+MusicLeft:
+    AddDropdown(
+        "MusicSource",
+
+        {
+            Values = {
+                "智能混合",
+                "网易云",
+                "Joox",
+                "Bilibili",
+            },
+
+            Default = 1,
+
+            Multi = false,
+
+            Text = "音乐来源",
+
+            Callback =
+                function()
+
+                    CTX.MusicSearchPage =
+                        1
+                end,
+        }
+    )
+
+MusicLeft:
+    AddDropdown(
+        "MusicQuality",
+
+        {
+            Values = {
+                "极高 320K",
+                "较高 192K",
+                "标准 128K",
+                "无损（自动回退）",
+                "Hi-Res（自动回退）",
+            },
+
+            Default = 1,
+
+            Multi = false,
+
+            Text = "播放音质",
+        }
+    )
+
         MusicLeft:
             AddInput(
                 "MusicSearchInput",
@@ -19491,8 +21326,20 @@ end
                                 CTX.MusicSearchGeneration
 
                             CTX.SetMusicStatus(
-                                "状态：正在搜索网易云..."
-                            )
+    "状态：正在搜索 "
+    ..
+    tostring(
+        CTX.GetMusicSource()
+    )
+    ..
+    " · 第 "
+    ..
+    tostring(
+        CTX.MusicSearchPage
+    )
+    ..
+    " 页..."
+)
 
                             task.spawn(
                                 function()
@@ -19500,9 +21347,11 @@ end
                                     local Success,
                                         Results =
                                         pcall(
-                                            CTX.SearchNeteaseMusic,
-                                            Query
-                                        )
+    CTX.SearchHybridMusic,
+    Query,
+    CTX.MusicSearchPage,
+    CTX.GetMusicSource()
+)
 
                                     if
                                         SearchGeneration
@@ -19771,6 +21620,285 @@ end
                         end,
                 }
             )
+
+local function CART3RRefreshMusicPage(Direction)
+
+    local Input =
+        Library.Options.MusicSearchInput
+
+    local Query =
+        Input
+        and
+        tostring(
+            Input.Value
+            or
+            ""
+        )
+        or
+        ""
+
+    Query =
+        Query:
+            match(
+                "^%s*(.-)%s*$"
+            )
+
+    if Query == "" then
+
+        CTX.Notify(
+            "音乐",
+            "请先搜索歌曲",
+            "info",
+            3
+        )
+
+        return
+    end
+
+    CTX.MusicSearchPage =
+        math.max(
+            1,
+            (
+                CTX.MusicSearchPage
+                or
+                1
+            )
+            +
+            Direction
+        )
+
+    CTX.SetMusicStatus(
+        "状态：正在加载第 "
+        ..
+        tostring(
+            CTX.MusicSearchPage
+        )
+        ..
+        " 页..."
+    )
+
+    task.spawn(
+        function()
+
+            local Success,
+                Results =
+                pcall(
+                    CTX.SearchHybridMusic,
+                    Query,
+                    CTX.MusicSearchPage,
+                    CTX.GetMusicSource()
+                )
+
+            if not Success then
+
+                CTX.Notify(
+                    "音乐搜索",
+                    tostring(
+                        Results
+                    ),
+                    "triangle-alert",
+                    4
+                )
+
+                return
+            end
+
+            CTX.MusicState.SearchResults =
+                Results
+
+            CTX.MusicState.SearchMap =
+                {}
+
+            CTX.MusicState.Queue =
+                Results
+
+            local Values = {}
+
+            for Index,
+                Result
+            in ipairs(Results) do
+
+                local Display =
+                    tostring(Index)
+                    ..
+                    ". "
+                    ..
+                    tostring(
+                        Result.name
+                        or
+                        "未知歌曲"
+                    )
+                    ..
+                    " • "
+                    ..
+                    tostring(
+                        Result.artist
+                        or
+                        ""
+                    )
+                    ..
+                    " ["
+                    ..
+                    tostring(
+                        Result.source
+                        or
+                        "netease"
+                    )
+                    ..
+                    "]"
+
+                Values[
+                    #Values + 1
+                ] =
+                    Display
+
+                CTX.MusicState.SearchMap[
+                    Display
+                ] =
+                    Result
+            end
+
+            local Option =
+                Library.Options.MusicSearchResult
+
+            if Option then
+
+                Option:
+                    SetValues(
+                        #Values > 0
+                        and
+                        Values
+                        or
+                        {
+                            "没有找到歌曲"
+                        }
+                    )
+
+                if Values[1] then
+
+                    Option:
+                        SetValue(
+                            Values[1]
+                        )
+                end
+            end
+
+            CTX.SetMusicStatus(
+                "状态：第 "
+                ..
+                tostring(
+                    CTX.MusicSearchPage
+                )
+                ..
+                " 页 · "
+                ..
+                tostring(
+                    #Results
+                )
+                ..
+                " 首"
+            )
+
+        end
+    )
+end
+
+MusicLeft:
+    AddButton({
+        Text = "上一页",
+
+        Func =
+            function()
+
+                CART3RRefreshMusicPage(
+                    -1
+                )
+            end,
+    })
+
+MusicLeft:
+    AddButton({
+        Text = "下一页",
+
+        Func =
+            function()
+
+                CART3RRefreshMusicPage(
+                    1
+                )
+            end,
+    })
+
+MusicLeft:
+    AddDivider(
+        "网易云账号"
+    )
+
+MusicLeft:
+    AddInput(
+        "MusicCookieInput",
+
+        {
+            Text =
+                "MUSIC_U / Cookie",
+
+            Placeholder =
+                "粘贴 MUSIC_U 或完整 Cookie",
+
+            Default =
+                "",
+
+            Finished =
+                false,
+        }
+    )
+
+MusicLeft:
+    AddButton({
+        Text =
+            "保存网易云登录",
+
+        Func =
+            function()
+
+                local Option =
+                    Library.Options.MusicCookieInput
+
+                local Text =
+                    Option
+                    and
+                    tostring(
+                        Option.Value
+                        or
+                        ""
+                    )
+                    or
+                    ""
+
+                if
+                    CTX.SetMusicCookie(
+                        Text
+                    )
+                then
+
+                    CTX.Notify(
+                        "网易云",
+                        "登录凭证已保存，账号/VIP权限会用于播放",
+                        "check",
+                        4
+                    )
+
+                else
+
+                    CTX.Notify(
+                        "网易云",
+                        "没有识别到 MUSIC_U",
+                        "triangle-alert",
+                        4
+                    )
+                end
+            end,
+    })
 
 --------------------------------------------------------
         -- FAVORITES UI
@@ -21571,6 +23699,713 @@ task.defer(
             CTX.MusicLyricsCache
             or
             {}
+
+--------------------------------------------------------
+-- 天幕 FOIL 3D 空间文字
+--------------------------------------------------------
+
+CTX.Foil3D = {
+
+    Enabled =
+        false,
+
+    Follow =
+        true,
+
+    Flow =
+        true,
+
+    Size =
+        1,
+
+    Palette =
+        1,
+
+    LastIndex =
+        0,
+
+    Active =
+        {},
+}
+
+CTX.Foil3DColors = {
+
+    Color3.fromRGB(
+        0,
+        235,
+        255
+    ),
+
+    Color3.fromRGB(
+        220,
+        90,
+        255
+    ),
+
+    Color3.fromRGB(
+        255,
+        238,
+        0
+    ),
+
+    Color3.fromRGB(
+        0,
+        255,
+        160
+    ),
+
+    Color3.fromRGB(
+        255,
+        85,
+        105
+    ),
+
+    Color3.fromRGB(
+        255,
+        255,
+        255
+    ),
+}
+
+CTX.ClearFoil3D =
+    function()
+
+        for _,
+            Entry
+        in ipairs(
+            CTX.Foil3D.Active
+        ) do
+
+            if Entry.Part then
+
+                pcall(
+                    function()
+
+                        Entry.Part:
+                            Destroy()
+                    end
+                )
+            end
+        end
+
+        CTX.Foil3D.Active =
+            {}
+
+        CTX.Foil3D.LastIndex =
+            0
+    end
+
+CTX.SpawnFoil3D =
+    function(Text, Translation)
+
+        if
+            not CTX.Foil3D.Enabled
+        then
+            return
+        end
+
+        Text =
+            tostring(
+                Text
+                or
+                ""
+            )
+
+        if
+            Text:
+                gsub(
+                    "%s+",
+                    ""
+                )
+            ==
+            ""
+        then
+            return
+        end
+
+        local Player =
+            CTX.Players.LocalPlayer
+
+        local Character =
+            Player
+            and
+            Player.Character
+
+        local Root =
+            Character
+            and
+            (
+                Character:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+                or
+                Character:
+                    FindFirstChild(
+                        "Head"
+                    )
+            )
+
+        if not Root then
+            return
+        end
+
+        local Camera =
+            workspace.CurrentCamera
+
+        if not Camera then
+            return
+        end
+
+        ------------------------------------------------
+        -- 随机左右散布
+        ------------------------------------------------
+
+        local Side =
+            math.random(
+                1,
+                2
+            )
+            ==
+            1
+            and
+            -1
+            or
+            1
+
+        local Distance =
+            (
+                CTX.Music3DLyrics.Distance
+                or
+                10
+            )
+            *
+            0.7
+
+        local LocalOffset =
+            Vector3.new(
+
+                Side
+                *
+                (
+                    2.8
+                    +
+                    math.random()
+                    *
+                    2
+                ),
+
+                1.5
+                +
+                (
+                    math.random(
+                        -100,
+                        100
+                    )
+                    /
+                    100
+                ),
+
+                -Distance
+            )
+
+        local TargetPosition =
+            (
+                Root.CFrame
+                *
+                CFrame.new(
+                    LocalOffset
+                )
+            ).Position
+
+        ------------------------------------------------
+        -- 墙体检测
+        ------------------------------------------------
+
+        local Origin =
+            Root.Position
+            +
+            Vector3.new(
+                0,
+                1.5,
+                0
+            )
+
+        local Params =
+            RaycastParams.new()
+
+        Params.FilterType =
+            Enum.RaycastFilterType.Exclude
+
+        Params.FilterDescendantsInstances =
+            Character
+            and
+            {
+                Character
+            }
+            or
+            {}
+
+        local Direction =
+            TargetPosition
+            -
+            Origin
+
+        local Hit =
+            workspace:
+                Raycast(
+                    Origin,
+                    Direction,
+                    Params
+                )
+
+        if Hit then
+
+            TargetPosition =
+                Origin
+                +
+                Direction.Unit
+                *
+                math.max(
+                    (
+                        Hit.Position
+                        -
+                        Origin
+                    ).Magnitude
+                    -
+                    0.6,
+
+                    1.5
+                )
+        end
+
+        ------------------------------------------------
+        -- 世界 Part
+        ------------------------------------------------
+
+        local Part =
+            Instance.new(
+                "Part"
+            )
+
+        Part.Name =
+            "CART3R_FOIL_TEXT"
+
+        Part.Anchored =
+            true
+
+        Part.CanCollide =
+            false
+
+        Part.CanTouch =
+            false
+
+        Part.CanQuery =
+            false
+
+        Part.Transparency =
+            1
+
+        Part.Size =
+            Vector3.new(
+                8,
+                2.2,
+                0.05
+            )
+
+        Part.CFrame =
+            CFrame.lookAt(
+                TargetPosition,
+                Camera.CFrame.Position
+            )
+
+        Part.Parent =
+            workspace
+
+        ------------------------------------------------
+        -- Surface GUI
+        ------------------------------------------------
+
+        local GUI =
+            Instance.new(
+                "SurfaceGui"
+            )
+
+        GUI.Adornee =
+            Part
+
+        GUI.Face =
+            Enum.NormalId.Front
+
+        GUI.AlwaysOnTop =
+            true
+
+        GUI.LightInfluence =
+            0
+
+        GUI.PixelsPerStud =
+            100
+
+        GUI.SizingMode =
+            Enum.SurfaceGuiSizingMode.PixelsPerStud
+
+        GUI.Parent =
+            Part
+
+        local Container =
+            Instance.new(
+                "Frame"
+            )
+
+        Container.Size =
+            UDim2.fromScale(
+                1,
+                1
+            )
+
+        Container.BackgroundTransparency =
+            1
+
+        Container.Parent =
+            GUI
+
+        ------------------------------------------------
+        -- 主歌词
+        ------------------------------------------------
+
+        local Label =
+            Instance.new(
+                "TextLabel"
+            )
+
+        Label.AnchorPoint =
+            Vector2.new(
+                0.5,
+                0.5
+            )
+
+        Label.Position =
+            UDim2.fromScale(
+                0.5,
+                0.42
+            )
+
+        Label.Size =
+            UDim2.new(
+                1,
+                -20,
+                0.58,
+                0
+            )
+
+        Label.BackgroundTransparency =
+            1
+
+        Label.Text =
+            Text
+
+        Label.TextWrapped =
+            true
+
+        Label.TextScaled =
+            true
+
+        Label.Font =
+            Enum.Font.GothamBold
+
+        Label.TextColor3 =
+            Color3.new(
+                1,
+                1,
+                1
+            )
+
+        Label.TextStrokeColor3 =
+            Color3.fromRGB(
+                0,
+                0,
+                0
+            )
+
+        Label.TextStrokeTransparency =
+            0.08
+
+        Label.TextTransparency =
+            1
+
+        Label.Parent =
+            Container
+
+        ------------------------------------------------
+        -- 彩色流光
+        ------------------------------------------------
+
+        local Gradient =
+            Instance.new(
+                "UIGradient"
+            )
+
+        local Accent =
+            CTX.Foil3DColors[
+                CTX.Foil3D.Palette
+            ]
+            or
+            CTX.Foil3DColors[1]
+
+        Gradient.Color =
+            ColorSequence.new({
+
+                ColorSequenceKeypoint.new(
+                    0,
+                    Accent
+                ),
+
+                ColorSequenceKeypoint.new(
+                    0.5,
+                    Color3.new(
+                        1,
+                        1,
+                        1
+                    )
+                ),
+
+                ColorSequenceKeypoint.new(
+                    1,
+                    Accent
+                ),
+            })
+
+        Gradient.Parent =
+            Label
+
+        ------------------------------------------------
+        -- 翻译
+        ------------------------------------------------
+
+        local TranslationLabel
+
+        if
+            Translation
+            and
+            tostring(
+                Translation
+            )
+            ~=
+            ""
+        then
+
+            TranslationLabel =
+                Instance.new(
+                    "TextLabel"
+                )
+
+            TranslationLabel.Position =
+                UDim2.fromScale(
+                    0,
+                    0.7
+                )
+
+            TranslationLabel.Size =
+                UDim2.new(
+                    1,
+                    0,
+                    0.24,
+                    0
+                )
+
+            TranslationLabel.BackgroundTransparency =
+                1
+
+            TranslationLabel.Text =
+                tostring(
+                    Translation
+                )
+
+            TranslationLabel.TextScaled =
+                true
+
+            TranslationLabel.Font =
+                Enum.Font.GothamMedium
+
+            TranslationLabel.TextColor3 =
+                Color3.fromRGB(
+                    210,
+                    215,
+                    230
+                )
+
+            TranslationLabel.TextStrokeTransparency =
+                0.3
+
+            TranslationLabel.TextTransparency =
+                1
+
+            TranslationLabel.Parent =
+                Container
+        end
+
+        ------------------------------------------------
+        -- 出场动画
+        ------------------------------------------------
+
+        Label.Position =
+            UDim2.fromScale(
+                0.5,
+                0.1
+            )
+
+        CTX.TweenService:
+            Create(
+
+                Label,
+
+                TweenInfo.new(
+                    0.42,
+                    Enum.EasingStyle.Back,
+                    Enum.EasingDirection.Out
+                ),
+
+                {
+                    Position =
+                        UDim2.fromScale(
+                            0.5,
+                            0.42
+                        ),
+
+                    TextTransparency =
+                        0,
+                }
+            ):
+            Play()
+
+        if TranslationLabel then
+
+            CTX.TweenService:
+                Create(
+
+                    TranslationLabel,
+
+                    TweenInfo.new(
+                        0.45,
+                        Enum.EasingStyle.Quint,
+                        Enum.EasingDirection.Out
+                    ),
+
+                    {
+                        TextTransparency =
+                            0,
+                    }
+                ):
+                Play()
+        end
+
+        local Entry = {
+
+            Part =
+                Part,
+
+            Label =
+                Label,
+
+            Translation =
+                TranslationLabel,
+
+            Gradient =
+                Gradient,
+
+            Root =
+                Root,
+
+            LocalCF =
+                Root.CFrame:
+                    ToObjectSpace(
+                        Part.CFrame
+                    ),
+
+            Born =
+                os.clock(),
+        }
+
+        CTX.Foil3D.Active[
+            #CTX.Foil3D.Active + 1
+        ] =
+            Entry
+
+        ------------------------------------------------
+        -- 自动消失
+        ------------------------------------------------
+
+        task.delay(
+            3.6,
+
+            function()
+
+                if
+                    not Part
+                    or
+                    not Part.Parent
+                then
+                    return
+                end
+
+                CTX.TweenService:
+                    Create(
+
+                        Label,
+
+                        TweenInfo.new(
+                            0.5
+                        ),
+
+                        {
+                            TextTransparency =
+                                1,
+
+                            TextStrokeTransparency =
+                                1,
+                        }
+                    ):
+                    Play()
+
+                if TranslationLabel then
+
+                    CTX.TweenService:
+                        Create(
+
+                            TranslationLabel,
+
+                            TweenInfo.new(
+                                0.5
+                            ),
+
+                            {
+                                TextTransparency =
+                                    1,
+                            }
+                        ):
+                        Play()
+                end
+
+                task.delay(
+                    0.55,
+
+                    function()
+
+                        if Part then
+
+                            pcall(
+                                function()
+
+                                    Part:
+                                        Destroy()
+                                end
+                            )
+                        end
+                    end
+                )
+            end
+        )
+    end
 
         --------------------------------------------------------
         -- TEXT ESCAPE
@@ -25050,6 +27885,293 @@ MusicRight:
                         end,
                 }
             )
+
+MusicRight:
+    AddDivider(
+        "天幕 3D 空间文字"
+    )
+
+MusicRight:
+    AddToggle(
+        "MusicFoil3DEnabled",
+
+        {
+            Text =
+                "启用天幕 3D 文字",
+
+            Default =
+                false,
+
+            Callback =
+                function(Value)
+
+                    CTX.Foil3D.Enabled =
+                        Value
+                        ==
+                        true
+
+                    if
+                        not CTX.Foil3D.Enabled
+                    then
+
+                        CTX.ClearFoil3D()
+                    end
+                end,
+        }
+    )
+
+MusicRight:
+    AddToggle(
+        "MusicFoil3DFollow",
+
+        {
+            Text =
+                "3D 文字跟随人物",
+
+            Default =
+                true,
+
+            Callback =
+                function(Value)
+
+                    CTX.Foil3D.Follow =
+                        Value
+                        ==
+                        true
+                end,
+        }
+    )
+
+MusicRight:
+    AddToggle(
+        "MusicFoil3DFlow",
+
+        {
+            Text =
+                "3D 彩色流光",
+
+            Default =
+                true,
+
+            Callback =
+                function(Value)
+
+                    CTX.Foil3D.Flow =
+                        Value
+                        ==
+                        true
+                end,
+        }
+    )
+
+MusicRight:
+    AddDropdown(
+        "MusicFoil3DPalette",
+
+        {
+            Values = {
+                "极光青",
+                "电光紫",
+                "警示黄",
+                "荧光绿",
+                "烈焰红",
+                "纯白",
+            },
+
+            Default =
+                1,
+
+            Multi =
+                false,
+
+            Text =
+                "3D 文字颜色",
+
+            Callback =
+                function(Value)
+
+                    local Map = {
+
+                        ["极光青"] = 1,
+                        ["电光紫"] = 2,
+                        ["警示黄"] = 3,
+                        ["荧光绿"] = 4,
+                        ["烈焰红"] = 5,
+                        ["纯白"] = 6,
+                    }
+
+                    CTX.Foil3D.Palette =
+                        Map[Value]
+                        or
+                        1
+                end,
+        }
+    )
+
+task.spawn(
+    function()
+
+        local Connection
+
+        Connection =
+            CTX.RunService.RenderStepped:
+                Connect(
+                    function()
+
+                        if
+                            CTX.Unloaded
+                            or
+                            Library.Unloaded
+                        then
+
+                            if Connection then
+
+                                Connection:
+                                    Disconnect()
+                            end
+
+                            CTX.ClearFoil3D()
+
+                            return
+                        end
+
+                        if
+                            not CTX.Foil3D.Enabled
+                        then
+                            return
+                        end
+
+                        ------------------------------------------------
+                        -- 检测当前歌词
+                        ------------------------------------------------
+
+                        if
+                            CTX.Music3DLyrics
+                            and
+                            CTX.Music3DLyrics.Loaded
+                            and
+                            CTX.MusicSound
+                            and
+                            CTX.FindActiveLyricLine
+                        then
+
+                            local Index =
+                                CTX.FindActiveLyricLine(
+
+                                    CTX.Music3DLyrics.Lyrics,
+
+                                    tonumber(
+                                        CTX.MusicSound.TimePosition
+                                    )
+                                    or
+                                    0
+                                )
+
+                            if
+                                Index
+                                and
+                                Index > 0
+                                and
+                                Index
+                                ~=
+                                CTX.Foil3D.LastIndex
+                            then
+
+                                local Line =
+                                    CTX.Music3DLyrics.Lyrics[
+                                        Index
+                                    ]
+
+                                if Line then
+
+                                    CTX.SpawnFoil3D(
+
+                                        Line.text,
+
+                                        Line.translation
+                                    )
+                                end
+
+                                CTX.Foil3D.LastIndex =
+                                    Index
+                            end
+                        end
+
+                        ------------------------------------------------
+                        -- 跟随人物 + 流光
+                        ------------------------------------------------
+
+                        local Now =
+                            os.clock()
+
+                        for Index =
+                            #CTX.Foil3D.Active,
+                            1,
+                            -1
+                        do
+
+                            local Entry =
+                                CTX.Foil3D.Active[
+                                    Index
+                                ]
+
+                            if
+                                not Entry.Part
+                                or
+                                not Entry.Part.Parent
+                            then
+
+                                table.remove(
+                                    CTX.Foil3D.Active,
+                                    Index
+                                )
+
+                            else
+
+                                if
+                                    CTX.Foil3D.Follow
+                                    and
+                                    Entry.Root
+                                    and
+                                    Entry.Root.Parent
+                                    and
+                                    Entry.LocalCF
+                                then
+
+                                    Entry.Part.CFrame =
+                                        Entry.Root.CFrame
+                                        *
+                                        Entry.LocalCF
+                                end
+
+                                if
+                                    CTX.Foil3D.Flow
+                                    and
+                                    Entry.Gradient
+                                then
+
+                                    Entry.Gradient.Offset =
+                                        Vector2.new(
+
+                                            (
+                                                Now
+                                                *
+                                                1.5
+                                            )
+                                            %
+                                            2
+                                            -
+                                            1,
+
+                                            0
+                                        )
+                                end
+                            end
+                        end
+                    end
+                )
+    end
+)
 
         --------------------------------------------------------
         -- RENDER LOOP
