@@ -34522,12 +34522,6 @@ CTX.TogetherRequest =
 CTX.TogetherPublish =
     function(Data)
 
-        if
-            not CTX.TogetherListen.Enabled
-        then
-            return
-        end
-
         local Topic =
             CTX.TogetherListen.Topic
 
@@ -35410,12 +35404,6 @@ CTX.TogetherMakeSongPacket =
 CTX.TogetherHeartbeat =
     function()
 
-        if
-            not CTX.TogetherListen.Enabled
-        then
-            return
-        end
-
         local Result =
             CTX.MusicState
             and
@@ -35815,8 +35803,6 @@ CTX.TogetherPoll =
     function()
 
         if
-            not CTX.TogetherListen.Enabled
-            or
             CTX.TogetherListen.PollBusy
         then
             return
@@ -36311,6 +36297,63 @@ then
             false
     end
 
+--------------------------------------------------------
+-- CART3R 用户在线发现
+--------------------------------------------------------
+
+task.spawn(
+    function()
+
+        while
+            not CTX.Unloaded
+            and
+            not Library.Unloaded
+        do
+
+            if
+                os.clock()
+                -
+                (
+                    CTX.TogetherListen.LastHeartbeat
+                    or
+                    0
+                )
+                >
+                2
+            then
+
+                CTX.TogetherListen.LastHeartbeat =
+                    os.clock()
+
+                CTX.TogetherHeartbeat()
+            end
+
+            if
+                os.clock()
+                -
+                (
+                    CTX.TogetherListen.LastPoll
+                    or
+                    0
+                )
+                >
+                2
+            then
+
+                CTX.TogetherListen.LastPoll =
+                    os.clock()
+
+                task.spawn(
+                    CTX.TogetherPoll
+                )
+            end
+
+            task.wait(
+                0.25
+            )
+        end
+    end
+)
 
 --------------------------------------------------------
 -- 保存真正播放器
@@ -36318,6 +36361,12 @@ then
 
 CTX.TogetherPlayBase =
     CTX.PlayNeteaseResult
+
+CTX.TogetherBaseToggle =
+    CTX.ToggleMusicPlayback
+
+CTX.TogetherBaseStep =
+    CTX.StepMusicQueue
 
 
 --------------------------------------------------------
@@ -37096,14 +37145,17 @@ LeftStroke.Transparency =
 LeftStroke.Parent =
     TogetherLeft
 
-
 --------------------------------------------------------
 -- 左耳机
+-- 放在头像后面，不再穿头像
 --------------------------------------------------------
+
+TogetherLeft.ZIndex =
+    2
 
 local LeftHeadphone =
     Instance.new(
-        "TextLabel"
+        "Frame"
     )
 
 LeftHeadphone.BackgroundTransparency =
@@ -37111,41 +37163,124 @@ LeftHeadphone.BackgroundTransparency =
 
 LeftHeadphone.Position =
     UDim2.fromOffset(
-        -9,
-        -13
+        22,
+        7
     )
 
 LeftHeadphone.Size =
     UDim2.fromOffset(
-        90,
-        98
+        88,
+        65
     )
 
-LeftHeadphone.Font =
-    Enum.Font.GothamBold
+LeftHeadphone.ZIndex =
+    1
 
-LeftHeadphone.Text =
-    "⌒"
+LeftHeadphone.Parent =
+    TogetherPanel
 
-LeftHeadphone.TextSize =
-    75
+local LeftHeadphoneCorner =
+    Instance.new(
+        "UICorner"
+    )
 
-LeftHeadphone.TextColor3 =
+LeftHeadphoneCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+LeftHeadphoneCorner.Parent =
+    LeftHeadphone
+
+local LeftHeadphoneStroke =
+    Instance.new(
+        "UIStroke"
+    )
+
+LeftHeadphoneStroke.Color =
     Color3.fromRGB(
         231,
         42,
         66
     )
 
-LeftHeadphone.TextTransparency =
-    0.12
+LeftHeadphoneStroke.Thickness =
+    3
 
-LeftHeadphone.ZIndex =
+LeftHeadphoneStroke.Transparency =
+    0.15
+
+LeftHeadphoneStroke.Parent =
+    LeftHeadphone
+
+
+local LeftPad =
+    Instance.new(
+        "Frame"
+    )
+
+LeftPad.BorderSizePixel =
     0
 
-LeftHeadphone.Parent =
-    TogetherLeft
+LeftPad.BackgroundColor3 =
+    Color3.fromRGB(
+        231,
+        42,
+        66
+    )
 
+LeftPad.Position =
+    UDim2.fromOffset(
+        -3,
+        39
+    )
+
+LeftPad.Size =
+    UDim2.fromOffset(
+        9,
+        23
+    )
+
+LeftPad.ZIndex =
+    3
+
+LeftPad.Parent =
+    LeftHeadphone
+
+local LeftPadCorner =
+    Instance.new(
+        "UICorner"
+    )
+
+LeftPadCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+LeftPadCorner.Parent =
+    LeftPad
+
+
+local LeftPadRight =
+    LeftPad:
+        Clone()
+
+LeftPadRight.Position =
+    UDim2.new(
+        1,
+        -6,
+        0,
+        39
+    )
+
+LeftPadRight.Parent =
+    LeftHeadphone
+
+--------------------------------------------------------
+-- 左耳机
+--------------------------------------------------------
 
 --------------------------------------------------------
 -- 右头像 / 邀请按钮
@@ -37200,6 +37335,23 @@ local RightStroke =
 RightStroke.Parent =
     TogetherRight
 
+TogetherRight.ZIndex =
+    2
+
+local RightHeadphone =
+    LeftHeadphone:
+        Clone()
+
+RightHeadphone.Position =
+    UDim2.new(
+        1,
+        -110,
+        0,
+        7
+    )
+
+RightHeadphone.Parent =
+    TogetherPanel
 
 --------------------------------------------------------
 -- 右耳机
@@ -37278,14 +37430,14 @@ HeartLineLeft.BackgroundTransparency =
 
 HeartLineLeft.Position =
     UDim2.fromOffset(
-        102,
+        110,
         53
     )
 
 HeartLineLeft.Size =
     UDim2.new(
         0.5,
-        -120,
+        -152,
         0,
         2
     )
@@ -37299,16 +37451,24 @@ local HeartLineRight =
 
 HeartLineRight.AnchorPoint =
     Vector2.new(
-        1,
+        0,
         0
     )
 
 HeartLineRight.Position =
     UDim2.new(
-        1,
-        -102,
+        0.5,
+        42,
         0,
         53
+    )
+
+HeartLineRight.Size =
+    UDim2.new(
+        0.5,
+        -152,
+        0,
+        2
     )
 
 HeartLineRight.Parent =
@@ -37338,23 +37498,23 @@ HeartBeat.Position =
         0.5,
         0,
         0,
-        54
+        53
     )
 
 HeartBeat.Size =
     UDim2.fromOffset(
-        72,
-        30
+        84,
+        34
     )
 
 HeartBeat.Font =
     Enum.Font.GothamBold
 
 HeartBeat.Text =
-    "╱╲ ♥ ╱╲"
+    "╲╱╲ ♥ ╱╲╱"
 
 HeartBeat.TextSize =
-    16
+    14
 
 HeartBeat.TextColor3 =
     Color3.fromRGB(
@@ -37662,7 +37822,7 @@ CTX.TogetherRefreshInviteList =
                     0
                 )
                 <
-                8
+                12
             then
 
                 local Player =
