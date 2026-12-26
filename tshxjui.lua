@@ -37078,7 +37078,7 @@ CART3R_Module(
             "rbxassetid://180426354"
 
         local R15_WALK =
-            "rbxassetid://507777826"
+            "rbxassetid://616168032"
 
         local R6_IDLE_ANIMATIONS = {
             "rbxassetid://180435571",
@@ -37089,164 +37089,6 @@ CART3R_Module(
             "rbxassetid://507766666",
             "rbxassetid://507766951",
         }
-
-local function GetRandomR15WalkAnimation()
-
-            local Animations =
-                CTX.EmoteState
-                and
-                CTX.EmoteState.Animations
-
-            if
-                type(Animations)
-                ~=
-                "table"
-                or
-                #Animations
-                ==
-                0
-                or
-                type(
-                    CTX.ResolveAnimationBundle
-                )
-                ~=
-                "function"
-            then
-
-                return R15_WALK
-            end
-
-            local StartIndex =
-                math.random(
-                    1,
-                    #Animations
-                )
-
-            for Offset = 0,
-                #Animations - 1
-            do
-
-                local Index =
-                    (
-                        StartIndex
-                        +
-                        Offset
-                        -
-                        1
-                    )
-                    %
-                    #Animations
-                    +
-                    1
-
-                local Data =
-                    Animations[
-                        Index
-                    ]
-
-                if
-                    Data
-                    and
-                    type(
-                        Data.bundledItems
-                    )
-                    ==
-                    "table"
-                then
-
-                    local Success,
-                        Mappings =
-                        pcall(
-                            CTX.ResolveAnimationBundle,
-                            Data.bundledItems
-                        )
-
-                    if
-                        Success
-                        and
-                        type(Mappings)
-                        ==
-                        "table"
-                    then
-
-                        local WalkAnimations =
-                            {}
-
-                        for _,
-                            Mapping
-                        in ipairs(
-                            Mappings
-                        ) do
-
-                            local Category =
-                                string.lower(
-                                    tostring(
-                                        Mapping.category
-                                        or
-                                        ""
-                                    )
-                                )
-
-                            local Name =
-                                string.lower(
-                                    tostring(
-                                        Mapping.name
-                                        or
-                                        ""
-                                    )
-                                )
-
-                            if
-                                Mapping.animationId
-                                and
-                                Mapping.animationId
-                                ~=
-                                ""
-                                and
-                                (
-                                    string.find(
-                                        Category,
-                                        "walk",
-                                        1,
-                                        true
-                                    )
-                                    or
-                                    string.find(
-                                        Name,
-                                        "walk",
-                                        1,
-                                        true
-                                    )
-                                )
-                            then
-
-                                WalkAnimations[
-                                    #WalkAnimations + 1
-                                ] =
-                                    Mapping.animationId
-                            end
-                        end
-
-                        if
-                            #WalkAnimations
-                            >
-                            0
-                        then
-
-                            return
-                                WalkAnimations[
-                                    math.random(
-                                        1,
-                                        #WalkAnimations
-                                    )
-                                ]
-                        end
-                    end
-                end
-            end
-
-            return R15_WALK
-        end
 
         --------------------------------------------------------
         -- STATE
@@ -38827,7 +38669,7 @@ local function GetRandomR15WalkAnimation()
             else
 
                 WalkAnimation.AnimationId =
-                    GetRandomR15WalkAnimation()
+                    R15_WALK
             end
 
             local WalkTrack
@@ -42688,7 +42530,7 @@ EdoCoffinCameraShake()
                     else
 
                         Animation.AnimationId =
-                            GetRandomR15WalkAnimation()
+                            R15_WALK
                     end
 
                     local Track
