@@ -23700,1984 +23700,6 @@ task.defer(
             or
             {}
 
---------------------------------------------------------
--- CART3R x FOIL 完整 3D 空间歌词
---------------------------------------------------------
-
-local FoilTextService =
-    game:GetService("TextService")
-
-CTX.Foil3D = {
-    Enabled = false,
-
-    Follow = true,
-    Flow = true,
-
-    Style = 1,
-    Palette = 1,
-    SizeIndex = 2,
-
-    Styles = {
-        "MiSide",
-        "FOIL",
-        "Kinetic",
-        "Minimal",
-    },
-
-    SizeLevels = {
-        0.8,
-        1.0,
-        1.25,
-        1.5,
-    },
-
-    SizeNames = {
-        "80%",
-        "100%",
-        "125%",
-        "150%",
-    },
-
-    Palettes = {
-        {
-            Name = "极光青",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(0,235,255),
-        },
-
-        {
-            Name = "电光紫",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(220,90,255),
-        },
-
-        {
-            Name = "警示黄",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(255,238,0),
-        },
-
-        {
-            Name = "荧光绿",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(0,255,160),
-        },
-
-        {
-            Name = "烈焰红",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(255,85,105),
-        },
-
-        {
-            Name = "纯白",
-            Main = Color3.fromRGB(255,255,255),
-            Accent = Color3.fromRGB(235,250,255),
-        },
-    },
-
-    Active = {},
-    LastIndex = 0,
-
-    PixelsPerStud = 100,
-}
-
-CTX.FoilIsFirstPerson =
-    function()
-
-        local Camera =
-            workspace.CurrentCamera
-
-        if not Camera then
-            return false
-        end
-
-        if
-            CTX.LocalPlayer.CameraMode
-            ==
-            Enum.CameraMode.LockFirstPerson
-        then
-            return true
-        end
-
-        local Character =
-            CTX.LocalPlayer.Character
-
-        local Head =
-            Character
-            and
-            Character:
-                FindFirstChild("Head")
-
-        if not Head then
-            return false
-        end
-
-        return
-            (
-                Camera.CFrame.Position
-                -
-                Head.Position
-            ).Magnitude
-            <
-            1.35
-    end
-
-
-CTX.FoilSplitCharacters =
-    function(Text)
-
-        local Result = {}
-
-        local Success =
-            pcall(
-                function()
-
-                    for _,
-                        Codepoint
-                    in utf8.codes(Text)
-                    do
-
-                        Result[
-                            #Result + 1
-                        ] =
-                            utf8.char(Codepoint)
-                    end
-                end
-            )
-
-        if
-            not Success
-            or
-            #Result == 0
-        then
-
-            Result = {}
-
-            for Index = 1, #Text do
-
-                Result[
-                    #Result + 1
-                ] =
-                    Text:
-                        sub(
-                            Index,
-                            Index
-                        )
-            end
-        end
-
-        return Result
-    end
-
-
-CTX.ClearFoil3D =
-    function()
-
-        for _,
-            Entry
-        in ipairs(
-            CTX.Foil3D.Active
-        )
-        do
-
-            if Entry.Part then
-                pcall(
-                    function()
-                        Entry.Part:
-                            Destroy()
-                    end
-                )
-            end
-
-            for _,
-                Glyph
-            in ipairs(
-                Entry.FallingGlyphs
-                or
-                {}
-            )
-            do
-
-                if Glyph.Part then
-                    pcall(
-                        function()
-                            Glyph.Part:
-                                Destroy()
-                        end
-                    )
-                end
-            end
-        end
-
-        CTX.Foil3D.Active = {}
-        CTX.Foil3D.LastIndex = 0
-    end
-
-
-CTX.ResizeFoil3D =
-    function(OldSize, NewSize)
-
-        local Ratio =
-            NewSize
-            /
-            math.max(
-                OldSize,
-                0.01
-            )
-
-        if
-            math.abs(
-                Ratio - 1
-            )
-            <
-            0.001
-        then
-            return
-        end
-
-        for _,
-            Entry
-        in ipairs(
-            CTX.Foil3D.Active
-        )
-        do
-
-            if
-                not Entry.Falling
-                and
-                Entry.Part
-                and
-                Entry.Part.Parent
-                and
-                Entry.Surface
-            then
-
-                Entry.Part.Size =
-                    Entry.Part.Size
-                    *
-                    Ratio
-
-                Entry.Scale =
-                    (
-                        Entry.Scale
-                        or
-                        1
-                    )
-                    *
-                    Ratio
-
-                Entry.Surface.PixelsPerStud =
-                    CTX.Foil3D.PixelsPerStud
-                    /
-                    Entry.Scale
-            end
-        end
-    end
-
-
-CTX.FoilSpawnFallingGlyphs =
-    function(Entry, Now)
-
-        if
-            not Entry.Part
-            or
-            not Entry.Part.Parent
-        then
-            return
-        end
-
-        local SourcePart =
-            Entry.Part
-
-        local SourceCF =
-            SourcePart.CFrame
-
-        local RayParams =
-            RaycastParams.new()
-
-        RayParams.FilterType =
-            Enum.RaycastFilterType.Exclude
-
-        local Character =
-            CTX.LocalPlayer.Character
-
-        RayParams.FilterDescendantsInstances =
-            Character
-            and
-            {
-                SourcePart,
-                Character,
-            }
-            or
-            {
-                SourcePart,
-            }
-
-        local Scale =
-            Entry.Scale
-            or
-            1
-
-        local PPS =
-            CTX.Foil3D.PixelsPerStud
-            /
-            Scale
-
-        for Index,
-            Glyph
-        in ipairs(
-            Entry.Characters
-        )
-        do
-
-            local OldLabel =
-                Glyph.Label
-
-            local Width =
-                math.max(
-                    Glyph.Width
-                    or
-                    Entry.BaseHeight * 0.5,
-
-                    18
-                )
-
-            local Height =
-                Glyph.Height
-                or
-                Entry.BaseHeight
-
-            local XOffset =
-                (
-                    Glyph.X
-                    +
-                    Width / 2
-                    -
-                    Entry.TotalWidth / 2
-                )
-                /
-                PPS
-
-            local YOffset =
-                (
-                    (
-                        Glyph.Y
-                        or
-                        0
-                    )
-                    +
-                    Height / 2
-                    -
-                    Entry.BaseHeight / 2
-                )
-                /
-                PPS
-
-            local StartCF =
-                SourceCF
-                *
-                CFrame.new(
-                    XOffset,
-                    YOffset,
-                    0
-                )
-
-            local StartPos =
-                StartCF.Position
-
-            local Piece =
-                Instance.new("Part")
-
-            Piece.Name =
-                "CART3R_FOIL_FALL"
-
-            Piece.Size =
-                Vector3.new(
-                    math.max(
-                        Width / PPS,
-                        0.02
-                    ),
-
-                    math.max(
-                        Height / PPS,
-                        0.02
-                    ),
-
-                    0.035
-                )
-
-            Piece.Anchored = true
-            Piece.CanCollide = false
-            Piece.CanTouch = false
-            Piece.CanQuery = false
-            Piece.CastShadow = false
-            Piece.Transparency = 1
-            Piece.CFrame = StartCF
-            Piece.Parent = workspace
-
-            local Face =
-                Instance.new("SurfaceGui")
-
-            Face.Adornee = Piece
-            Face.Face =
-                Enum.NormalId.Front
-
-            Face.SizingMode =
-                Enum.SurfaceGuiSizingMode.PixelsPerStud
-
-            Face.PixelsPerStud = PPS
-            Face.AlwaysOnTop = true
-            Face.ZOffset = 1000
-            Face.LightInfluence = 0
-            Face.Parent = Piece
-
-            local Label =
-                Instance.new("TextLabel")
-
-            Label.Size =
-                UDim2.fromScale(
-                    1,
-                    1
-                )
-
-            Label.BackgroundTransparency = 1
-
-            Label.Text =
-                OldLabel.Text
-
-            Label.Font =
-                OldLabel.Font
-
-            Label.TextSize =
-                OldLabel.TextSize
-
-            Label.TextColor3 =
-                OldLabel.TextColor3
-
-            Label.TextStrokeColor3 =
-                OldLabel.TextStrokeColor3
-
-            Label.TextStrokeTransparency =
-                0.04
-
-            Label.TextXAlignment =
-                Enum.TextXAlignment.Center
-
-            Label.TextYAlignment =
-                Enum.TextYAlignment.Center
-
-            Label.Parent = Face
-
-            local OldGradient =
-                OldLabel:
-                    FindFirstChildOfClass(
-                        "UIGradient"
-                    )
-
-            if OldGradient then
-                OldGradient:
-                    Clone().
-                    Parent =
-                    Label
-            end
-
-            local Hit =
-                workspace:
-                    Raycast(
-                        StartPos
-                        +
-                        Vector3.new(
-                            0,
-                            0.3,
-                            0
-                        ),
-
-                        Vector3.new(
-                            0,
-                            -1000,
-                            0
-                        ),
-
-                        RayParams
-                    )
-
-            local FloorY =
-                Hit
-                and
-                (
-                    Hit.Position.Y
-                    +
-                    Piece.Size.Z / 2
-                    +
-                    0.012
-                )
-                or
-                (
-                    StartPos.Y
-                    -
-                    7
-                )
-
-            local Right =
-                Vector3.new(
-                    SourceCF.RightVector.X,
-                    0,
-                    SourceCF.RightVector.Z
-                )
-
-            Right =
-                Right.Magnitude
-                <
-                0.001
-                and
-                Vector3.xAxis
-                or
-                Right.Unit
-
-            local Camera =
-                workspace.CurrentCamera
-
-            local Depth =
-                Camera
-                and
-                Camera.CFrame.LookVector
-                or
-                SourceCF.LookVector
-
-            Depth =
-                Vector3.new(
-                    -Depth.X,
-                    0,
-                    -Depth.Z
-                )
-
-            Depth =
-                Depth
-                -
-                Right
-                *
-                Depth:
-                    Dot(Right)
-
-            Depth =
-                Depth.Magnitude
-                <
-                0.001
-                and
-                Vector3.new(
-                    -Right.Z,
-                    0,
-                    Right.X
-                )
-                or
-                Depth.Unit
-
-            local GroundOffset =
-                Right
-                *
-                XOffset
-                +
-                Depth
-                *
-                YOffset
-
-            local TargetPos =
-                Vector3.new(
-                    SourcePart.Position.X
-                    +
-                    GroundOffset.X,
-
-                    FloorY,
-
-                    SourcePart.Position.Z
-                    +
-                    GroundOffset.Z
-                )
-
-            local TargetCF =
-                CFrame.fromMatrix(
-                    TargetPos,
-                    Right,
-                    Depth,
-                    -Vector3.yAxis
-                )
-
-            Entry.FallingGlyphs[
-                #Entry.FallingGlyphs
-                + 1
-            ] = {
-                Part = Piece,
-                Label = Label,
-
-                StartCF = StartCF,
-                TargetCF = TargetCF,
-
-                StartAt =
-                    Now
-                    +
-                    (
-                        Index - 1
-                    )
-                    *
-                    0.035,
-
-                FallTime =
-                    math.random(
-                        65,
-                        95
-                    )
-                    /
-                    100,
-
-                HoldTime =
-                    math.random(
-                        10,
-                        30
-                    )
-                    /
-                    10,
-
-                FadeTime = 0.55,
-            }
-        end
-
-        SourcePart:
-            Destroy()
-
-        Entry.Part = nil
-        Entry.Falling = true
-    end
-
-
-CTX.SpawnFoil3D =
-    function(Text, Translation)
-
-        if
-            not CTX.Foil3D.Enabled
-            or
-            not CTX.FoilIsFirstPerson()
-        then
-            return
-        end
-
-        Text =
-            tostring(
-                Text
-                or
-                ""
-            )
-
-        if
-            Text:
-                gsub(
-                    "%s+",
-                    ""
-                )
-            ==
-            ""
-        then
-            return
-        end
-
-        local Camera =
-            workspace.CurrentCamera
-
-        local Character =
-            CTX.LocalPlayer.Character
-
-        local Anchor =
-            Character
-            and
-            (
-                Character:
-                    FindFirstChild(
-                        "HumanoidRootPart"
-                    )
-                or
-                Character:
-                    FindFirstChild(
-                        "Head"
-                    )
-            )
-
-        if
-            not Camera
-            or
-            not Anchor
-        then
-            return
-        end
-
-        local Palette =
-            CTX.Foil3D.Palettes[
-                CTX.Foil3D.Palette
-            ]
-            or
-            CTX.Foil3D.Palettes[1]
-
-        local Style =
-            CTX.Foil3D.Style
-            or
-            1
-
-        local SizeMul =
-            CTX.Foil3D.SizeLevels[
-                CTX.Foil3D.SizeIndex
-            ]
-            or
-            1
-
-        local Font =
-            Style == 2
-            and
-            Enum.Font.GothamBlack
-            or
-            Enum.Font.GothamBold
-
-        local FontSize =
-            math.floor(
-                (
-                    Style == 2
-                    and
-                    48
-                    or
-                    (
-                        Style == 4
-                        and
-                        38
-                        or
-                        43
-                    )
-                )
-                *
-                SizeMul
-            )
-
-        local TranslationSize =
-            math.max(
-                14,
-                math.floor(
-                    FontSize
-                    *
-                    0.52
-                )
-            )
-
-        local HasTranslation =
-            type(Translation)
-            ==
-            "string"
-            and
-            Translation:
-                gsub(
-                    "%s+",
-                    ""
-                )
-            ~=
-            ""
-
-        local Characters =
-            CTX.FoilSplitCharacters(
-                Text
-            )
-
-        local Widths = {}
-        local TotalWidth = 0
-
-        local Spacing =
-            Style == 2
-            and
-            1
-            or
-            0
-
-        for Index,
-            Character
-        in ipairs(Characters)
-        do
-
-            local Measured =
-                Vector2.new(
-                    FontSize * 0.9,
-                    FontSize
-                )
-
-            pcall(
-                function()
-
-                    Measured =
-                        FoilTextService:
-                            GetTextSize(
-                                Character,
-                                FontSize,
-                                Font,
-                                Vector2.new(
-                                    500,
-                                    FontSize + 8
-                                )
-                            )
-                end
-            )
-
-            local Width =
-                math.max(
-                    FontSize * 0.48,
-                    Measured.X + 5
-                )
-
-            Widths[Index] =
-                Width
-
-            TotalWidth +=
-                Width
-                +
-                (
-                    Index
-                    <
-                    #Characters
-                    and
-                    Spacing
-                    or
-                    0
-                )
-        end
-
-        local OriginalHeight =
-            FontSize + 8
-
-        local TranslationY =
-            OriginalHeight
-            +
-            math.floor(
-                10
-                *
-                SizeMul
-            )
-
-        local TranslationHeight =
-            math.max(
-                22,
-                math.floor(
-                    34
-                    *
-                    SizeMul
-                )
-            )
-
-        local TranslationWidth = 0
-
-        if HasTranslation then
-
-            pcall(
-                function()
-
-                    TranslationWidth =
-                        FoilTextService:
-                            GetTextSize(
-                                Translation,
-                                TranslationSize,
-                                Enum.Font.GothamMedium,
-                                Vector2.new(
-                                    2000,
-                                    TranslationSize + 8
-                                )
-                            ).X
-                end
-            )
-
-            TranslationWidth =
-                math.max(
-                    TranslationSize * 2,
-                    TranslationWidth + 12
-                )
-        end
-
-        local CanvasWidth =
-            math.max(
-                TotalWidth,
-                TranslationWidth
-            )
-
-        local BaseHeight =
-            HasTranslation
-            and
-            (
-                TranslationY
-                +
-                TranslationHeight
-                +
-                8
-            )
-            or
-            math.floor(
-                88
-                *
-                SizeMul
-            )
-
-        local Distance =
-            math.max(
-                4.5,
-                (
-                    CTX.Music3DLyrics.Distance
-                    or
-                    10
-                )
-                *
-                0.62
-            )
-
-        local Side =
-            math.random(
-                1,
-                2
-            )
-            ==
-            1
-            and
-            -1
-            or
-            1
-
-        local X =
-            Side
-            *
-            (
-                0.38
-                +
-                math.random()
-                *
-                0.30
-            )
-            *
-            Distance
-            *
-            0.72
-
-        local Y =
-            (
-                math.random(
-                    -28,
-                    38
-                )
-                /
-                100
-            )
-            *
-            Distance
-            *
-            0.52
-
-        local Z =
-            -Distance
-            *
-            0.62
-
-        local Center =
-            Anchor.Position
-            +
-            Vector3.new(
-                0,
-                1.5,
-                0
-            )
-
-        local Position =
-            (
-                Anchor.CFrame
-                *
-                CFrame.new(
-                    X,
-                    Y + 1.5,
-                    Z
-                )
-            ).Position
-
-        local RayParams =
-            RaycastParams.new()
-
-        RayParams.FilterType =
-            Enum.RaycastFilterType.Exclude
-
-        RayParams.FilterDescendantsInstances =
-            Character
-            and
-            {
-                Character,
-            }
-            or
-            {}
-
-        local Sight =
-            Position
-            -
-            Center
-
-        local Obstruction =
-            workspace:
-                Raycast(
-                    Center,
-                    Sight,
-                    RayParams
-                )
-
-        if Obstruction then
-
-            Position =
-                Center
-                +
-                Sight.Unit
-                *
-                math.max(
-                    (
-                        Obstruction.Position
-                        -
-                        Center
-                    ).Magnitude
-                    -
-                    0.45,
-
-                    1.25
-                )
-        end
-
-        local Part =
-            Instance.new("Part")
-
-        Part.Name =
-            "CART3R_FOIL_WorldSubtitle"
-
-        Part.Size =
-            Vector3.new(
-                math.max(
-                    CanvasWidth
-                    /
-                    CTX.Foil3D.PixelsPerStud,
-
-                    0.05
-                ),
-
-                math.max(
-                    BaseHeight
-                    /
-                    CTX.Foil3D.PixelsPerStud,
-
-                    0.05
-                ),
-
-                0.04
-            )
-
-        Part.Anchored = true
-        Part.CanCollide = false
-        Part.CanTouch = false
-        Part.CanQuery = false
-        Part.CastShadow = false
-        Part.Transparency = 1
-
-        Part.CFrame =
-            CFrame.lookAt(
-                Position,
-                Center
-            )
-
-        local LocalCF =
-            Anchor.CFrame:
-                ToObjectSpace(
-                    Part.CFrame
-                )
-
-        Part.Parent = workspace
-
-        local Surface =
-            Instance.new("SurfaceGui")
-
-        Surface.Adornee = Part
-        Surface.Face =
-            Enum.NormalId.Front
-
-        Surface.SizingMode =
-            Enum.SurfaceGuiSizingMode.PixelsPerStud
-
-        Surface.PixelsPerStud =
-            CTX.Foil3D.PixelsPerStud
-
-        Surface.AlwaysOnTop = true
-        Surface.ZOffset = 1000
-        Surface.LightInfluence = 0
-        Surface.Parent = Part
-
-        local Container =
-            Instance.new("Frame")
-
-        Container.Size =
-            UDim2.fromScale(
-                1,
-                1
-            )
-
-        Container.BackgroundTransparency = 1
-        Container.Parent = Surface
-
-        local Glyphs = {}
-
-        local CursorX =
-            (
-                CanvasWidth
-                -
-                TotalWidth
-            )
-            /
-            2
-
-        local Stagger =
-            Style == 2
-            and
-            0.032
-            or
-            0.042
-
-        for Index,
-            Character
-        in ipairs(Characters)
-        do
-
-            local Width =
-                Widths[Index]
-
-            local Label =
-                Instance.new("TextLabel")
-
-            Label.Position =
-                UDim2.fromOffset(
-                    CursorX,
-                    HasTranslation
-                    and
-                    3
-                    or
-                    0
-                )
-
-            Label.Size =
-                UDim2.fromOffset(
-                    Width,
-                    FontSize + 8
-                )
-
-            Label.BackgroundTransparency = 1
-
-            Label.Text =
-                Character
-
-            Label.TextSize =
-                FontSize
-
-            Label.Font =
-                Font
-
-            Label.TextColor3 =
-                Palette.Main
-
-            Label.TextStrokeColor3 =
-                Color3.fromRGB(
-                    3,
-                    5,
-                    12
-                )
-
-            Label.TextStrokeTransparency =
-                0.06
-
-            Label.TextTransparency = 1
-
-            Label.TextXAlignment =
-                Enum.TextXAlignment.Center
-
-            Label.TextYAlignment =
-                Enum.TextYAlignment.Center
-
-            Label.ZIndex = 2
-            Label.Parent = Container
-
-            local Gradient =
-                Instance.new("UIGradient")
-
-            Gradient.Color =
-                ColorSequence.new({
-                    ColorSequenceKeypoint.new(
-                        0,
-                        Color3.fromRGB(
-                            225,
-                            228,
-                            238
-                        )
-                    ),
-
-                    ColorSequenceKeypoint.new(
-                        0.5,
-                        Color3.new(
-                            1,
-                            1,
-                            1
-                        )
-                    ),
-
-                    ColorSequenceKeypoint.new(
-                        1,
-                        Color3.fromRGB(
-                            225,
-                            228,
-                            238
-                        )
-                    ),
-                })
-
-            Gradient.Rotation =
-                Style == 2
-                and
-                0
-                or
-                18
-
-            Gradient.Parent =
-                Label
-
-            Glyphs[
-                #Glyphs + 1
-            ] = {
-                Label = Label,
-
-                X = CursorX,
-
-                Y =
-                    HasTranslation
-                    and
-                    3
-                    or
-                    0,
-
-                Width = Width,
-                Height = FontSize + 8,
-
-                Delay =
-                    (
-                        Index - 1
-                    )
-                    *
-                    Stagger,
-
-                Phase =
-                    Index
-                    *
-                    0.37,
-
-                Gradient =
-                    Gradient,
-            }
-
-            CursorX +=
-                Width
-                +
-                Spacing
-        end
-
-        if HasTranslation then
-
-            local Label =
-                Instance.new("TextLabel")
-
-            Label.Position =
-                UDim2.fromOffset(
-                    0,
-                    TranslationY
-                )
-
-            Label.Size =
-                UDim2.fromOffset(
-                    CanvasWidth,
-                    TranslationHeight
-                )
-
-            Label.BackgroundTransparency = 1
-
-            Label.Text =
-                Translation
-
-            Label.TextSize =
-                TranslationSize
-
-            Label.Font =
-                Enum.Font.GothamMedium
-
-            Label.TextColor3 =
-                Color3.fromRGB(
-                    205,
-                    211,
-                    224
-                )
-
-            Label.TextStrokeColor3 =
-                Color3.fromRGB(
-                    3,
-                    5,
-                    12
-                )
-
-            Label.TextStrokeTransparency =
-                0.22
-
-            Label.TextTransparency = 1
-
-            Label.TextXAlignment =
-                Enum.TextXAlignment.Center
-
-            Label.TextYAlignment =
-                Enum.TextYAlignment.Center
-
-            Label.Parent =
-                Container
-
-            Glyphs[
-                #Glyphs + 1
-            ] = {
-                Label = Label,
-
-                X = 0,
-                Y = TranslationY,
-
-                Width =
-                    CanvasWidth,
-
-                Height =
-                    TranslationHeight,
-
-                Delay = 0.08,
-
-                Phase =
-                    #Glyphs
-                    *
-                    0.37
-                    +
-                    1,
-            }
-        end
-
-        CTX.Foil3D.Active[
-            #CTX.Foil3D.Active + 1
-        ] = {
-            Part = Part,
-            Surface = Surface,
-            Container = Container,
-
-            Characters = Glyphs,
-
-            Born = os.clock(),
-
-            AppearDuration =
-                0.27,
-
-            FadeStart =
-                (
-                    #Glyphs - 1
-                )
-                *
-                Stagger
-                +
-                0.27
-                +
-                math.random(
-                    55,
-                    90
-                )
-                /
-                10,
-
-            Style = Style,
-            Palette = Palette,
-
-            BaseHeight =
-                BaseHeight,
-
-            TotalWidth =
-                CanvasWidth,
-
-            Scale = 1,
-
-            AnchorPart =
-                Anchor,
-
-            LocalCF =
-                LocalCF,
-
-            Falling =
-                false,
-
-            FallingGlyphs =
-                {},
-        }
-    end
-
-
-CTX.UpdateFoil3D =
-    function()
-
-        if
-            not CTX.Foil3D.Enabled
-        then
-            return
-        end
-
-        local Sound =
-            CTX.MusicSound
-
-        local Lyrics =
-            CTX.Music3DLyrics
-            and
-            CTX.Music3DLyrics.Lyrics
-
-        if
-            Sound
-            and
-            type(Lyrics)
-            ==
-            "table"
-            and
-            CTX.Music3DLyrics.Loaded
-        then
-
-            local Index =
-                CTX.FindActiveLyricLine(
-                    Lyrics,
-                    tonumber(
-                        Sound.TimePosition
-                    )
-                    or
-                    0
-                )
-
-            if
-                Index
-                and
-                Index > 0
-                and
-                Index
-                ~=
-                CTX.Foil3D.LastIndex
-                and
-                CTX.FoilIsFirstPerson()
-            then
-
-                local Line =
-                    Lyrics[Index]
-
-                if
-                    Line
-                    and
-                    tostring(
-                        Line.text
-                        or
-                        ""
-                    ):
-                        gsub(
-                            "%s+",
-                            ""
-                        )
-                    ~=
-                    ""
-                then
-
-                    CTX.SpawnFoil3D(
-                        Line.text,
-                        Line.translation
-                    )
-                end
-
-                CTX.Foil3D.LastIndex =
-                    Index
-            end
-        end
-
-        local Now =
-            os.clock()
-
-        for Index =
-            #CTX.Foil3D.Active,
-            1,
-            -1
-        do
-
-            local Entry =
-                CTX.Foil3D.Active[
-                    Index
-                ]
-
-            local Age =
-                Now
-                -
-                Entry.Born
-
-            if
-                not Entry.Falling
-            then
-
-                if
-                    CTX.Foil3D.Follow
-                    and
-                    Entry.Part
-                    and
-                    Entry.AnchorPart
-                    and
-                    Entry.AnchorPart.Parent
-                    and
-                    Entry.LocalCF
-                then
-
-                    Entry.Part.CFrame =
-                        Entry.AnchorPart.CFrame
-                        *
-                        Entry.LocalCF
-                end
-
-                if
-                    CTX.Foil3D.Flow
-                then
-
-                    local Span =
-                        math.max(
-                            Entry.TotalWidth
-                            or
-                            1,
-                            1
-                        )
-
-                    local HueFlow =
-                        (
-                            Now
-                            *
-                            0.34
-                        )
-                        %
-                        1
-
-                    local Band =
-                        (
-                            (
-                                Now
-                                *
-                                0.9
-                            )
-                            %
-                            1.5
-                        )
-                        -
-                        0.25
-
-                    for _,
-                        Glyph
-                    in ipairs(
-                        Entry.Characters
-                    )
-                    do
-
-                        if Glyph.Gradient then
-
-                            local Norm =
-                                math.clamp(
-                                    (
-                                        Glyph.X
-                                        +
-                                        Glyph.Width
-                                        *
-                                        0.5
-                                    )
-                                    /
-                                    Span,
-
-                                    0,
-                                    1
-                                )
-
-                            local Hue =
-                                (
-                                    HueFlow
-                                    +
-                                    Norm
-                                    *
-                                    0.68
-                                )
-                                %
-                                1
-
-                            local BaseColor =
-                                Color3.fromHSV(
-                                    Hue,
-                                    0.62,
-                                    1
-                                ):
-                                    Lerp(
-                                        Entry.Palette.Accent,
-                                        0.25
-                                    )
-
-                            local Shine =
-                                math.clamp(
-                                    1
-                                    -
-                                    math.abs(
-                                        Norm
-                                        -
-                                        Band
-                                    )
-                                    /
-                                    0.24,
-
-                                    0,
-                                    1
-                                )
-
-                            Glyph.Label.TextColor3 =
-                                BaseColor:
-                                    Lerp(
-                                        Color3.new(
-                                            1,
-                                            1,
-                                            1
-                                        ),
-
-                                        Shine
-                                    )
-
-                            Glyph.Gradient.Offset =
-                                Vector2.new(
-                                    (
-                                        (
-                                            Now
-                                            *
-                                            1.8
-                                            +
-                                            Glyph.Phase
-                                            *
-                                            0.06
-                                        )
-                                        %
-                                        2
-                                    )
-                                    -
-                                    1,
-
-                                    0
-                                )
-
-                            Glyph.Gradient.Rotation =
-                                18
-                                +
-                                math.sin(
-                                    Now
-                                    *
-                                    1.8
-                                    +
-                                    Glyph.Phase
-                                )
-                                *
-                                16
-                        end
-                    end
-
-                else
-
-                    for _,
-                        Glyph
-                    in ipairs(
-                        Entry.Characters
-                    )
-                    do
-
-                        if Glyph.Gradient then
-
-                            Glyph.Label.TextColor3 =
-                                Entry.Palette.Main
-
-                            Glyph.Gradient.Offset =
-                                Vector2.new(
-                                    -1,
-                                    0
-                                )
-                        end
-                    end
-                end
-
-                if
-                    Age
-                    >=
-                    Entry.FadeStart
-                then
-
-                    CTX.FoilSpawnFallingGlyphs(
-                        Entry,
-                        Now
-                    )
-
-                else
-
-                    for _,
-                        Glyph
-                    in ipairs(
-                        Entry.Characters
-                    )
-                    do
-
-                        local LocalAge =
-                            Age
-                            -
-                            Glyph.Delay
-
-                        local Label =
-                            Glyph.Label
-
-                        if LocalAge < 0 then
-
-                            Label.TextTransparency =
-                                1
-
-                            Label.Position =
-                                UDim2.fromOffset(
-                                    Glyph.X,
-                                    -42
-                                )
-
-                            Label.Rotation =
-                                -10
-
-                        else
-
-                            local Eased =
-                                CTX.TweenService:
-                                    GetValue(
-                                        math.clamp(
-                                            LocalAge
-                                            /
-                                            Entry.AppearDuration,
-
-                                            0,
-                                            1
-                                        ),
-
-                                        Enum.EasingStyle.Quint,
-                                        Enum.EasingDirection.Out
-                                    )
-
-                            Label.Position =
-                                UDim2.fromOffset(
-                                    Glyph.X,
-                                    -42
-                                    *
-                                    (
-                                        1
-                                        -
-                                        Eased
-                                    )
-                                )
-
-                            Label.TextTransparency =
-                                1
-                                -
-                                Eased
-
-                            Label.Rotation =
-                                (
-                                    1
-                                    -
-                                    Eased
-                                )
-                                *
-                                math.sin(
-                                    LocalAge
-                                    *
-                                    18
-                                    +
-                                    Glyph.Phase
-                                )
-                                *
-                                8
-                        end
-                    end
-                end
-
-            else
-
-                local AllDone =
-                    true
-
-                for _,
-                    Glyph
-                in ipairs(
-                    Entry.FallingGlyphs
-                )
-                do
-
-                    local Part =
-                        Glyph.Part
-
-                    if
-                        Part
-                        and
-                        Part.Parent
-                    then
-
-                        local LocalAge =
-                            Now
-                            -
-                            Glyph.StartAt
-
-                        if LocalAge < 0 then
-
-                            AllDone =
-                                false
-
-                        elseif
-                            LocalAge
-                            <
-                            Glyph.FallTime
-                        then
-
-                            AllDone =
-                                false
-
-                            local Eased =
-                                CTX.TweenService:
-                                    GetValue(
-                                        math.clamp(
-                                            LocalAge
-                                            /
-                                            Glyph.FallTime,
-
-                                            0,
-                                            1
-                                        ),
-
-                                        Enum.EasingStyle.Bounce,
-                                        Enum.EasingDirection.Out
-                                    )
-
-                            Part.CFrame =
-                                Glyph.StartCF:
-                                    Lerp(
-                                        Glyph.TargetCF,
-                                        Eased
-                                    )
-
-                        elseif
-                            LocalAge
-                            <
-                            Glyph.FallTime
-                            +
-                            Glyph.HoldTime
-                        then
-
-                            AllDone =
-                                false
-
-                            Part.CFrame =
-                                Glyph.TargetCF
-
-                        elseif
-                            LocalAge
-                            <
-                            Glyph.FallTime
-                            +
-                            Glyph.HoldTime
-                            +
-                            Glyph.FadeTime
-                        then
-
-                            AllDone =
-                                false
-
-                            Part.CFrame =
-                                Glyph.TargetCF
-
-                            local Fade =
-                                math.clamp(
-                                    (
-                                        LocalAge
-                                        -
-                                        Glyph.FallTime
-                                        -
-                                        Glyph.HoldTime
-                                    )
-                                    /
-                                    Glyph.FadeTime,
-
-                                    0,
-                                    1
-                                )
-
-                            Glyph.Label.TextTransparency =
-                                Fade
-
-                            Glyph.Label.TextStrokeTransparency =
-                                0.04
-                                +
-                                0.96
-                                *
-                                Fade
-
-                        else
-
-                            Part:
-                                Destroy()
-
-                            Glyph.Part =
-                                nil
-                        end
-                    end
-                end
-
-                if AllDone then
-
-                    table.remove(
-                        CTX.Foil3D.Active,
-                        Index
-                    )
-                end
-            end
-        end
-    end
-
-
-task.spawn(
-    function()
-
-        local Connection
-
-        Connection =
-            CTX.RunService.RenderStepped:
-                Connect(
-                    function()
-
-                        if
-                            CTX.Unloaded
-                            or
-                            Library.Unloaded
-                        then
-
-                            if Connection then
-                                Connection:
-                                    Disconnect()
-                            end
-
-                            CTX.ClearFoil3D()
-
-                            return
-                        end
-
-                        CTX.UpdateFoil3D()
-                    end
-                )
-    end
-)
-
         --------------------------------------------------------
         -- TEXT ESCAPE
         -- RichText 防止歌词里的 <> & 破坏标签
@@ -30065,292 +28087,6 @@ MusicRight:
                 }
             )
 
-MusicRight:
-    AddDivider(
-        "天幕 3D 空间文字"
-    )
-
-MusicRight:
-    AddToggle(
-        "MusicFoil3DEnabled",
-
-        {
-            Text =
-                "启用天幕 3D 文字",
-
-            Default =
-                false,
-
-            Callback =
-                function(Value)
-
-                    CTX.Foil3D.Enabled =
-                        Value
-                        ==
-                        true
-
-                    if
-                        not CTX.Foil3D.Enabled
-                    then
-
-                        CTX.ClearFoil3D()
-                    end
-                end,
-        }
-    )
-
-MusicRight:
-    AddToggle(
-        "MusicFoil3DFollow",
-
-        {
-            Text =
-                "3D 文字跟随人物",
-
-            Default =
-                true,
-
-            Callback =
-                function(Value)
-
-                    CTX.Foil3D.Follow =
-                        Value
-                        ==
-                        true
-                end,
-        }
-    )
-
-MusicRight:
-    AddToggle(
-        "MusicFoil3DFlow",
-
-        {
-            Text =
-                "3D 彩色流光",
-
-            Default =
-                true,
-
-            Callback =
-                function(Value)
-
-                    CTX.Foil3D.Flow =
-                        Value
-                        ==
-                        true
-                end,
-        }
-    )
-
-MusicRight:
-    AddDropdown(
-        "MusicFoil3DPalette",
-
-        {
-            Values = {
-                "极光青",
-                "电光紫",
-                "警示黄",
-                "荧光绿",
-                "烈焰红",
-                "纯白",
-            },
-
-            Default =
-                1,
-
-            Multi =
-                false,
-
-            Text =
-                "3D 文字颜色",
-
-            Callback =
-                function(Value)
-
-                    local Map = {
-
-                        ["极光青"] = 1,
-                        ["电光紫"] = 2,
-                        ["警示黄"] = 3,
-                        ["荧光绿"] = 4,
-                        ["烈焰红"] = 5,
-                        ["纯白"] = 6,
-                    }
-
-                    CTX.Foil3D.Palette =
-                        Map[Value]
-                        or
-                        1
-                end,
-        }
-    )
-
-task.spawn(
-    function()
-
-        local Connection
-
-        Connection =
-            CTX.RunService.RenderStepped:
-                Connect(
-                    function()
-
-                        if
-                            CTX.Unloaded
-                            or
-                            Library.Unloaded
-                        then
-
-                            if Connection then
-
-                                Connection:
-                                    Disconnect()
-                            end
-
-                            CTX.ClearFoil3D()
-
-                            return
-                        end
-
-                        if
-                            not CTX.Foil3D.Enabled
-                        then
-                            return
-                        end
-
-                        ------------------------------------------------
-                        -- 检测当前歌词
-                        ------------------------------------------------
-
-                        if
-                            CTX.Music3DLyrics
-                            and
-                            CTX.Music3DLyrics.Loaded
-                            and
-                            CTX.MusicSound
-                            and
-                            CTX.FindActiveLyricLine
-                        then
-
-                            local Index =
-                                CTX.FindActiveLyricLine(
-
-                                    CTX.Music3DLyrics.Lyrics,
-
-                                    tonumber(
-                                        CTX.MusicSound.TimePosition
-                                    )
-                                    or
-                                    0
-                                )
-
-                            if
-                                Index
-                                and
-                                Index > 0
-                                and
-                                Index
-                                ~=
-                                CTX.Foil3D.LastIndex
-                            then
-
-                                local Line =
-                                    CTX.Music3DLyrics.Lyrics[
-                                        Index
-                                    ]
-
-                                if Line then
-
-                                    CTX.SpawnFoil3D(
-
-                                        Line.text,
-
-                                        Line.translation
-                                    )
-                                end
-
-                                CTX.Foil3D.LastIndex =
-                                    Index
-                            end
-                        end
-
-                        ------------------------------------------------
-                        -- 跟随人物 + 流光
-                        ------------------------------------------------
-
-                        local Now =
-                            os.clock()
-
-                        for Index =
-                            #CTX.Foil3D.Active,
-                            1,
-                            -1
-                        do
-
-                            local Entry =
-                                CTX.Foil3D.Active[
-                                    Index
-                                ]
-
-                            if
-                                not Entry.Part
-                                or
-                                not Entry.Part.Parent
-                            then
-
-                                table.remove(
-                                    CTX.Foil3D.Active,
-                                    Index
-                                )
-
-                            else
-
-                                if
-                                    CTX.Foil3D.Follow
-                                    and
-                                    Entry.Root
-                                    and
-                                    Entry.Root.Parent
-                                    and
-                                    Entry.LocalCF
-                                then
-
-                                    Entry.Part.CFrame =
-                                        Entry.Root.CFrame
-                                        *
-                                        Entry.LocalCF
-                                end
-
-                                if
-                                    CTX.Foil3D.Flow
-                                    and
-                                    Entry.Gradient
-                                then
-
-                                    Entry.Gradient.Offset =
-                                        Vector2.new(
-
-                                            (
-                                                Now
-                                                *
-                                                1.5
-                                            )
-                                            %
-                                            2
-                                            -
-                                            1,
-
-                                            0
-                                        )
-                                end
-                            end
-                        end
-                    end
-                )
-    end
-)
 
 --------------------------------------------------------
 -- CART3R 一起听 / LISTEN TOGETHER
@@ -40309,6 +38045,320 @@ CART3R_Module(
             return Result
         end
 
+        --------------------------------------------------------
+        -- CREATE FRIEND AVATAR
+        --------------------------------------------------------
+
+        --------------------------------------------------------
+        -- CREATE REAL FRIEND AVATAR
+        --------------------------------------------------------
+
+        local function CreateFriendAvatar(
+            Friend
+        )
+
+            local Character
+
+            ----------------------------------------------------
+            -- 直接使用好友真实 Avatar
+            -- 自动保留 R6 / R15
+            ----------------------------------------------------
+
+            local Success =
+                pcall(
+                    function()
+
+                        Character =
+                            Players:
+                                CreateHumanoidModelFromUserIdAsync(
+                                    Friend.UserId
+                                )
+                    end
+                )
+
+            if
+                not Success
+                or
+                not Character
+            then
+
+                warn(
+                    "[CART3R EDO] "
+                    ..
+                    "Avatar load failed:",
+                    Friend.UserId
+                )
+
+                return nil
+            end
+
+            Character.Name =
+                "Edo_"
+                ..
+                tostring(
+                    Friend.Username
+                )
+
+            ----------------------------------------------------
+            -- 清理生成模型自带脚本
+            ----------------------------------------------------
+
+            for _, Object in ipairs(
+                Character:
+                    GetDescendants()
+            ) do
+
+                if
+                    Object:IsA("Script")
+                    or
+                    Object:IsA(
+                        "LocalScript"
+                    )
+                then
+
+                    Object:
+                        Destroy()
+
+                elseif
+                    Object:IsA(
+                        "BasePart"
+                    )
+                then
+
+                    ------------------------------------------------
+                    -- 重点：
+                    -- 不再 Anchored 全身！
+                    ------------------------------------------------
+
+                    Object.Anchored =
+                        false
+
+                    Object.CanCollide =
+                        false
+
+                    Object.CanTouch =
+                        false
+
+                    Object.CanQuery =
+                        false
+
+                    Object.Massless =
+                        true
+                end
+            end
+
+            local Root =
+                Character:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+
+            if Root then
+
+                ------------------------------------------------
+                -- 只固定 Root
+                -- 手腿仍然允许 Animator 动
+                ------------------------------------------------
+
+                Root.Anchored =
+                    true
+
+                Root.Massless =
+                    false
+            end
+
+            local Humanoid =
+                Character:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            if Humanoid then
+
+                Humanoid.DisplayDistanceType =
+                    Enum.HumanoidDisplayDistanceType.None
+
+                Humanoid.AutoRotate =
+                    false
+            end
+
+            return Character
+        end
+
+        --------------------------------------------------------
+        -- RIG DETECTION
+        --------------------------------------------------------
+
+        local function IsR6Character(
+            Character
+        )
+
+            if not Character then
+                return false
+            end
+
+            ----------------------------------------------------
+            -- 不完全相信 Humanoid.RigType。
+            -- 直接根据身体结构判断。
+            ----------------------------------------------------
+
+            return
+                Character:
+                    FindFirstChild(
+                        "Torso"
+                    )
+                ~= nil
+                and
+                Character:
+                    FindFirstChild(
+                        "UpperTorso"
+                    )
+                ==
+                nil
+        end
+
+        --------------------------------------------------------
+        -- RANDOM IDLE
+        --------------------------------------------------------
+
+        local function PlayRandomIdle(
+            Character
+        )
+
+            if not Character then
+                return
+            end
+
+            local Humanoid =
+                Character:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            if not Humanoid then
+                return
+            end
+
+            local Animator =
+                Humanoid:
+                    FindFirstChildOfClass(
+                        "Animator"
+                    )
+
+            if not Animator then
+
+                Animator =
+                    Instance.new(
+                        "Animator"
+                    )
+
+                Animator.Parent =
+                    Humanoid
+            end
+
+            ----------------------------------------------------
+            -- 停掉 Movement 动作
+            ----------------------------------------------------
+
+            for _, Track in ipairs(
+                Animator:
+                    GetPlayingAnimationTracks()
+            ) do
+
+                if
+                    Track.Priority
+                    ==
+                    Enum.AnimationPriority.Movement
+                then
+
+                    pcall(
+                        function()
+
+                            Track:
+                                Stop(
+                                    0.15
+                                )
+                        end
+                    )
+                end
+            end
+
+            local List
+
+            if
+                IsR6Character(
+                    Character
+                )
+            then
+
+                List =
+                    R6_IDLE_ANIMATIONS
+            else
+
+                List =
+                    R15_IDLE_ANIMATIONS
+            end
+
+            local Animation =
+                Instance.new(
+                    "Animation"
+                )
+
+            Animation.AnimationId =
+                List[
+                    math.random(
+                        1,
+                        #List
+                    )
+                ]
+
+            local Success,
+                Track =
+                pcall(
+                    function()
+
+                        return Animator:
+                            LoadAnimation(
+                                Animation
+                            )
+                    end
+                )
+
+            if
+                Success
+                and
+                Track
+            then
+
+                Track.Priority =
+                    Enum.AnimationPriority.Idle
+
+                Track.Looped =
+                    true
+
+                Track:
+                    Play(
+                        0.2
+                    )
+
+                Character:
+                    SetAttribute(
+                        "CART3RIdleTrack",
+                        true
+                    )
+            end
+
+            task.delay(
+                1,
+
+                function()
+
+                    Animation:
+                        Destroy()
+                end
+            )
+        end
+
 --------------------------------------------------------
         -- CUSTOM EDO USERS
         --------------------------------------------------------
@@ -40961,320 +39011,6 @@ CART3R_Module(
                     end
 
                     WalkAnimation:
-                        Destroy()
-                end
-            )
-        end
-
-        --------------------------------------------------------
-        -- CREATE FRIEND AVATAR
-        --------------------------------------------------------
-
-        --------------------------------------------------------
-        -- CREATE REAL FRIEND AVATAR
-        --------------------------------------------------------
-
-        local function CreateFriendAvatar(
-            Friend
-        )
-
-            local Character
-
-            ----------------------------------------------------
-            -- 直接使用好友真实 Avatar
-            -- 自动保留 R6 / R15
-            ----------------------------------------------------
-
-            local Success =
-                pcall(
-                    function()
-
-                        Character =
-                            Players:
-                                CreateHumanoidModelFromUserIdAsync(
-                                    Friend.UserId
-                                )
-                    end
-                )
-
-            if
-                not Success
-                or
-                not Character
-            then
-
-                warn(
-                    "[CART3R EDO] "
-                    ..
-                    "Avatar load failed:",
-                    Friend.UserId
-                )
-
-                return nil
-            end
-
-            Character.Name =
-                "Edo_"
-                ..
-                tostring(
-                    Friend.Username
-                )
-
-            ----------------------------------------------------
-            -- 清理生成模型自带脚本
-            ----------------------------------------------------
-
-            for _, Object in ipairs(
-                Character:
-                    GetDescendants()
-            ) do
-
-                if
-                    Object:IsA("Script")
-                    or
-                    Object:IsA(
-                        "LocalScript"
-                    )
-                then
-
-                    Object:
-                        Destroy()
-
-                elseif
-                    Object:IsA(
-                        "BasePart"
-                    )
-                then
-
-                    ------------------------------------------------
-                    -- 重点：
-                    -- 不再 Anchored 全身！
-                    ------------------------------------------------
-
-                    Object.Anchored =
-                        false
-
-                    Object.CanCollide =
-                        false
-
-                    Object.CanTouch =
-                        false
-
-                    Object.CanQuery =
-                        false
-
-                    Object.Massless =
-                        true
-                end
-            end
-
-            local Root =
-                Character:
-                    FindFirstChild(
-                        "HumanoidRootPart"
-                    )
-
-            if Root then
-
-                ------------------------------------------------
-                -- 只固定 Root
-                -- 手腿仍然允许 Animator 动
-                ------------------------------------------------
-
-                Root.Anchored =
-                    true
-
-                Root.Massless =
-                    false
-            end
-
-            local Humanoid =
-                Character:
-                    FindFirstChildOfClass(
-                        "Humanoid"
-                    )
-
-            if Humanoid then
-
-                Humanoid.DisplayDistanceType =
-                    Enum.HumanoidDisplayDistanceType.None
-
-                Humanoid.AutoRotate =
-                    false
-            end
-
-            return Character
-        end
-
-        --------------------------------------------------------
-        -- RIG DETECTION
-        --------------------------------------------------------
-
-        local function IsR6Character(
-            Character
-        )
-
-            if not Character then
-                return false
-            end
-
-            ----------------------------------------------------
-            -- 不完全相信 Humanoid.RigType。
-            -- 直接根据身体结构判断。
-            ----------------------------------------------------
-
-            return
-                Character:
-                    FindFirstChild(
-                        "Torso"
-                    )
-                ~= nil
-                and
-                Character:
-                    FindFirstChild(
-                        "UpperTorso"
-                    )
-                ==
-                nil
-        end
-
-        --------------------------------------------------------
-        -- RANDOM IDLE
-        --------------------------------------------------------
-
-        local function PlayRandomIdle(
-            Character
-        )
-
-            if not Character then
-                return
-            end
-
-            local Humanoid =
-                Character:
-                    FindFirstChildOfClass(
-                        "Humanoid"
-                    )
-
-            if not Humanoid then
-                return
-            end
-
-            local Animator =
-                Humanoid:
-                    FindFirstChildOfClass(
-                        "Animator"
-                    )
-
-            if not Animator then
-
-                Animator =
-                    Instance.new(
-                        "Animator"
-                    )
-
-                Animator.Parent =
-                    Humanoid
-            end
-
-            ----------------------------------------------------
-            -- 停掉 Movement 动作
-            ----------------------------------------------------
-
-            for _, Track in ipairs(
-                Animator:
-                    GetPlayingAnimationTracks()
-            ) do
-
-                if
-                    Track.Priority
-                    ==
-                    Enum.AnimationPriority.Movement
-                then
-
-                    pcall(
-                        function()
-
-                            Track:
-                                Stop(
-                                    0.15
-                                )
-                        end
-                    )
-                end
-            end
-
-            local List
-
-            if
-                IsR6Character(
-                    Character
-                )
-            then
-
-                List =
-                    R6_IDLE_ANIMATIONS
-            else
-
-                List =
-                    R15_IDLE_ANIMATIONS
-            end
-
-            local Animation =
-                Instance.new(
-                    "Animation"
-                )
-
-            Animation.AnimationId =
-                List[
-                    math.random(
-                        1,
-                        #List
-                    )
-                ]
-
-            local Success,
-                Track =
-                pcall(
-                    function()
-
-                        return Animator:
-                            LoadAnimation(
-                                Animation
-                            )
-                    end
-                )
-
-            if
-                Success
-                and
-                Track
-            then
-
-                Track.Priority =
-                    Enum.AnimationPriority.Idle
-
-                Track.Looped =
-                    true
-
-                Track:
-                    Play(
-                        0.2
-                    )
-
-                Character:
-                    SetAttribute(
-                        "CART3RIdleTrack",
-                        true
-                    )
-            end
-
-            task.delay(
-                1,
-
-                function()
-
-                    Animation:
                         Destroy()
                 end
             )
