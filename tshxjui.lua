@@ -4259,167 +4259,231 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 空间碎片
+                -- 神威空间漩涡
+                -- Beam + Attachment
                 --------------------------------------------------------
 
-                local SpiralPieces =
+                local SpiralBeams =
                     {}
 
 
-                local PieceCount =
-                    54
+                local CollapseValue =
+                    Instance.new(
+                        "NumberValue"
+                    )
+
+                CollapseValue.Name =
+                    "CART3R_KAMUI_COLLAPSE"
+
+                CollapseValue.Value =
+                    0
+
+                CollapseValue.Parent =
+                    Effects
 
 
-                for Index =
+                --------------------------------------------------------
+                -- 三层神威空间流
+                --------------------------------------------------------
+
+                local LayerCount =
+                    3
+
+
+                local SegmentCount =
+                    14
+
+
+                for Layer =
                     1,
-                    PieceCount
+                    LayerCount
                 do
 
-                    local Piece =
-                        Instance.new(
-                            "Part"
-                        )
+                    for Segment =
+                        1,
+                        SegmentCount
+                    do
 
-                    Piece.Name =
-                        "CART3R_KAMUI_FRAGMENT"
-
-                    Piece.Material =
-                        Enum.Material.Neon
-
-                    Piece.Color =
-                        Index % 3 == 0
-
-                        and
-                        Color3.fromRGB(
-                            119,
-                            66,
-                            171
-                        )
-
-                        or
-                        Color3.fromRGB(
-                            58,
-                            29,
-                            86
-                        )
-
-
-                    Piece.Transparency =
-                        0.12
-                        +
-                        (
-                            Index
-                            %
-                            4
-                        )
-                        *
-                        0.08
-
-
-                    Piece.Size =
-                        Vector3.new(
-                            0.055,
-                            0.055,
-                            0.7
-                            +
-                            (
-                                Index
-                                %
-                                5
+                        local Attachment0 =
+                            Instance.new(
+                                "Attachment"
                             )
-                            *
-                            0.14
+
+                        Attachment0.Name =
+                            "CART3R_KAMUI_A0"
+
+                        Attachment0.Parent =
+                            VortexCenter
+
+
+                        local Attachment1 =
+                            Instance.new(
+                                "Attachment"
+                            )
+
+                        Attachment1.Name =
+                            "CART3R_KAMUI_A1"
+
+                        Attachment1.Parent =
+                            VortexCenter
+
+
+                        local Beam =
+                            Instance.new(
+                                "Beam"
+                            )
+
+                        Beam.Name =
+                            "CART3R_KAMUI_BEAM"
+
+
+                        Beam.Attachment0 =
+                            Attachment0
+
+
+                        Beam.Attachment1 =
+                            Attachment1
+
+
+                        Beam.FaceCamera =
+                            true
+
+
+                        Beam.Segments =
+                            10
+
+
+                        Beam.LightEmission =
+                            0
+
+
+                        Beam.LightInfluence =
+                            1
+
+
+                        ------------------------------------------------
+                        -- 全黑 / 深灰
+                        ------------------------------------------------
+
+                        if Layer == 1 then
+
+                            Beam.Color =
+                                ColorSequence.new(
+                                    Color3.fromRGB(
+                                        0,
+                                        0,
+                                        0
+                                    )
+                                )
+
+                        elseif Layer == 2 then
+
+                            Beam.Color =
+                                ColorSequence.new(
+                                    Color3.fromRGB(
+                                        12,
+                                        12,
+                                        12
+                                    )
+                                )
+
+                        else
+
+                            Beam.Color =
+                                ColorSequence.new(
+                                    Color3.fromRGB(
+                                        32,
+                                        32,
+                                        32
+                                    )
+                                )
+                        end
+
+
+                        Beam.Transparency =
+                            NumberSequence.new({
+
+                                NumberSequenceKeypoint.new(
+                                    0,
+                                    1
+                                ),
+
+                                NumberSequenceKeypoint.new(
+                                    0.12,
+                                    0.18
+                                ),
+
+                                NumberSequenceKeypoint.new(
+                                    0.72,
+                                    0.12
+                                ),
+
+                                NumberSequenceKeypoint.new(
+                                    1,
+                                    1
+                                ),
+                            })
+
+
+                        Beam.Width0 =
+                            0.13
+
+
+                        Beam.Width1 =
+                            0.035
+
+
+                        Beam.CurveSize0 =
+                            0.5
+
+
+                        Beam.CurveSize1 =
+                            -0.5
+
+
+                        Beam.Parent =
+                            VortexCenter
+
+
+                        table.insert(
+                            SpiralBeams,
+                            {
+                                Beam =
+                                    Beam,
+
+                                Attachment0 =
+                                    Attachment0,
+
+                                Attachment1 =
+                                    Attachment1,
+
+                                Layer =
+                                    Layer,
+
+                                Segment =
+                                    Segment,
+
+                                BaseAngle =
+                                    (
+                                        Segment
+                                        /
+                                        SegmentCount
+                                    )
+                                    *
+                                    math.pi
+                                    *
+                                    2,
+
+                                Speed =
+                                    2.2
+                                    +
+                                    Layer
+                                    *
+                                    0.42,
+                            }
                         )
-
-
-                    Piece.Anchored =
-                        true
-
-                    Piece.CanCollide =
-                        false
-
-                    Piece.CanTouch =
-                        false
-
-                    Piece.CanQuery =
-                        false
-
-                    Piece.Parent =
-                        Effects
-
-
-                    table.insert(
-                        SpiralPieces,
-                        {
-                            Part =
-                                Piece,
-
-                            Layer =
-                                (
-                                    (
-                                        Index
-                                        -
-                                        1
-                                    )
-                                    %
-                                    3
-                                )
-                                +
-                                1,
-
-                            Angle =
-                                (
-                                    Index
-                                    /
-                                    PieceCount
-                                )
-                                *
-                                math.pi
-                                *
-                                6,
-
-                            Radius =
-                                0.65
-                                +
-                                (
-                                    (
-                                        Index
-                                        -
-                                        1
-                                    )
-                                    %
-                                    18
-                                )
-                                *
-                                0.19,
-
-                            Speed =
-                                2.7
-                                +
-                                (
-                                    Index
-                                    %
-                                    5
-                                )
-                                *
-                                0.18,
-
-                            Depth =
-                                (
-                                    (
-                                        Index
-                                        -
-                                        1
-                                    )
-                                    %
-                                    18
-                                )
-                                *
-                                0.13,
-                        }
-                    )
+                    end
                 end
-
 
                 --------------------------------------------------------
                 -- 相机位置
@@ -4548,7 +4612,7 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 神威旋转
+                -- 神威空间持续扭曲
                 --------------------------------------------------------
 
                 local SpiralStarted =
@@ -4584,34 +4648,43 @@ CART3R_Module(
                                     -
                                     SpiralStarted
 
-------------------------------------------------
-                                -- 神威时空间整体扭曲
+
+                                local Collapse =
+                                    CollapseValue.Value
+
+
+                                local Remain =
+                                    1
+                                    -
+                                    Collapse
+
+
+                                ------------------------------------------------
+                                -- 神威中心脉冲
                                 ------------------------------------------------
 
-                                local DistortionPulse =
-                                    (
-                                        math.sin(
-                                            Time
-                                            *
-                                            5.2
-                                        )
-                                        *
-                                        0.5
-                                        +
-                                        0.5
-                                    )
-
-
-                                local TwistPulse =
+                                local Pulse =
                                     math.sin(
                                         Time
                                         *
-                                        3.8
+                                        5.6
+                                    )
+                                    *
+                                    0.5
+                                    +
+                                    0.5
+
+
+                                local Twist =
+                                    math.sin(
+                                        Time
+                                        *
+                                        4.1
                                     )
 
 
                                 ------------------------------------------------
-                                -- 神威核心本身持续旋转
+                                -- 整个时空间自身旋转
                                 ------------------------------------------------
 
                                 VortexCenter.CFrame =
@@ -4625,15 +4698,21 @@ CART3R_Module(
                                     *
                                     CFrame.Angles(
                                         0,
-                                        0,
+
+                                        math.rad(
+                                            Twist
+                                            *
+                                            4
+                                        ),
+
                                         Time
                                         *
-                                        0.46
+                                        0.28
                                     )
 
 
                                 ------------------------------------------------
-                                -- 暗核跟随神威中心
+                                -- 黑色核心不断变形
                                 ------------------------------------------------
 
                                 if
@@ -4644,37 +4723,386 @@ CART3R_Module(
 
                                     DarkCore.CFrame =
                                         VortexCenter.CFrame
+                                        *
+                                        CFrame.Angles(
+                                            0,
+                                            0,
 
+                                            math.rad(
+                                                Twist
+                                                *
+                                                18
+                                            )
+                                        )
 
-                                    ------------------------------------------------
-                                    -- 神威空间持续挤压 / 拉伸
-                                    ------------------------------------------------
 
                                     DarkCore.Size =
                                         Vector3.new(
-                                            3.0
-                                            +
-                                            DistortionPulse
+                                            (
+                                                2.65
+                                                +
+                                                Pulse
+                                                *
+                                                0.72
+                                            )
                                             *
-                                            0.42,
+                                            Remain,
 
-                                            3.0
-                                            -
-                                            DistortionPulse
+                                            (
+                                                3.15
+                                                -
+                                                Pulse
+                                                *
+                                                0.58
+                                            )
                                             *
-                                            0.32,
+                                            Remain,
 
-                                            0.20
-                                            +
-                                            DistortionPulse
+                                            (
+                                                0.13
+                                                +
+                                                Pulse
+                                                *
+                                                0.24
+                                            )
                                             *
-                                            0.18
+                                            Remain
                                         )
                                 end
 
 
                                 ------------------------------------------------
-                                -- Blur 跟着空间产生呼吸感
+                                -- 三层空间漩涡
+                                ------------------------------------------------
+
+                                for _,
+                                    Data
+                                in ipairs(
+                                    SpiralBeams
+                                ) do
+
+                                    local Beam =
+                                        Data.Beam
+
+
+                                    local A0 =
+                                        Data.Attachment0
+
+
+                                    local A1 =
+                                        Data.Attachment1
+
+
+                                    if
+                                        Beam
+                                        and
+                                        Beam.Parent
+                                        and
+                                        A0
+                                        and
+                                        A1
+                                    then
+
+                                        ------------------------------------------------
+                                        -- 中间层反向旋转
+                                        ------------------------------------------------
+
+                                        local Direction =
+                                            Data.Layer
+                                            ==
+                                            2
+                                            and
+                                            -1
+                                            or
+                                            1
+
+
+                                        ------------------------------------------------
+                                        -- 每一段属于一个连续螺旋
+                                        ------------------------------------------------
+
+                                        local SegmentAlpha =
+                                            (
+                                                Data.Segment
+                                                -
+                                                1
+                                            )
+                                            /
+                                            (
+                                                SegmentCount
+                                                -
+                                                1
+                                            )
+
+
+                                        local NextAlpha =
+                                            math.clamp(
+                                                SegmentAlpha
+                                                +
+                                                1
+                                                /
+                                                SegmentCount,
+                                                0,
+                                                1
+                                            )
+
+
+                                        ------------------------------------------------
+                                        -- 外圈大，中心小
+                                        ------------------------------------------------
+
+                                        local Radius0 =
+                                            (
+                                                3.75
+                                                -
+                                                SegmentAlpha
+                                                *
+                                                3.15
+                                            )
+                                            *
+                                            Remain
+
+
+                                        local Radius1 =
+                                            (
+                                                3.75
+                                                -
+                                                NextAlpha
+                                                *
+                                                3.15
+                                            )
+                                            *
+                                            Remain
+
+
+                                        ------------------------------------------------
+                                        -- 越靠中心旋转越快
+                                        ------------------------------------------------
+
+                                        local InnerSpeed =
+                                            1
+                                            +
+                                            SegmentAlpha
+                                            *
+                                            2.1
+
+
+                                        local Angle0 =
+                                            Data.BaseAngle
+                                            +
+                                            Time
+                                            *
+                                            Data.Speed
+                                            *
+                                            InnerSpeed
+                                            *
+                                            Direction
+
+
+                                        local Angle1 =
+                                            Angle0
+                                            +
+                                            0.55
+                                            *
+                                            Direction
+
+
+                                        ------------------------------------------------
+                                        -- 三层前后错位
+                                        ------------------------------------------------
+
+                                        local LayerDepth =
+                                            (
+                                                Data.Layer
+                                                -
+                                                2
+                                            )
+                                            *
+                                            0.18
+
+
+                                        ------------------------------------------------
+                                        -- 神威漏斗：
+                                        -- 越靠中心越陷进空间深处
+                                        ------------------------------------------------
+
+                                        local Depth0 =
+                                            -
+                                            (
+                                                SegmentAlpha
+                                                ^
+                                                1.65
+                                            )
+                                            *
+                                            2.25
+                                            *
+                                            Remain
+
+
+                                        local Depth1 =
+                                            -
+                                            (
+                                                NextAlpha
+                                                ^
+                                                1.65
+                                            )
+                                            *
+                                            2.25
+                                            *
+                                            Remain
+
+
+                                        ------------------------------------------------
+                                        -- 扭曲波动
+                                        ------------------------------------------------
+
+                                        local Wave0 =
+                                            math.sin(
+                                                Time
+                                                *
+                                                6.4
+                                                +
+                                                Data.BaseAngle
+                                            )
+                                            *
+                                            0.11
+                                            *
+                                            Remain
+
+
+                                        local Wave1 =
+                                            math.sin(
+                                                Time
+                                                *
+                                                6.4
+                                                +
+                                                Data.BaseAngle
+                                                +
+                                                0.7
+                                            )
+                                            *
+                                            0.11
+                                            *
+                                            Remain
+
+
+                                        A0.Position =
+                                            Vector3.new(
+                                                math.cos(
+                                                    Angle0
+                                                )
+                                                *
+                                                Radius0,
+
+                                                math.sin(
+                                                    Angle0
+                                                )
+                                                *
+                                                Radius0
+                                                *
+                                                0.86,
+
+                                                LayerDepth
+                                                +
+                                                Depth0
+                                                +
+                                                Wave0
+                                            )
+
+
+                                        A1.Position =
+                                            Vector3.new(
+                                                math.cos(
+                                                    Angle1
+                                                )
+                                                *
+                                                Radius1,
+
+                                                math.sin(
+                                                    Angle1
+                                                )
+                                                *
+                                                Radius1
+                                                *
+                                                0.86,
+
+                                                LayerDepth
+                                                +
+                                                Depth1
+                                                +
+                                                Wave1
+                                            )
+
+
+                                        ------------------------------------------------
+                                        -- Beam 本身继续弯曲
+                                        ------------------------------------------------
+
+                                        local Curve =
+                                            (
+                                                0.30
+                                                +
+                                                SegmentAlpha
+                                                *
+                                                0.72
+                                            )
+                                            *
+                                            Direction
+                                            *
+                                            Remain
+
+
+                                        Beam.CurveSize0 =
+                                            Curve
+
+
+                                        Beam.CurveSize1 =
+                                            -Curve
+
+
+                                        ------------------------------------------------
+                                        -- 越靠中心越细长
+                                        ------------------------------------------------
+
+                                        Beam.Width0 =
+                                            (
+                                                0.14
+                                                -
+                                                SegmentAlpha
+                                                *
+                                                0.07
+                                            )
+                                            *
+                                            Remain
+
+
+                                        Beam.Width1 =
+                                            (
+                                                0.08
+                                                -
+                                                SegmentAlpha
+                                                *
+                                                0.04
+                                            )
+                                            *
+                                            Remain
+
+
+                                        if
+                                            Collapse
+                                            >
+                                            0.96
+                                        then
+
+                                            Beam.Enabled =
+                                                false
+                                        end
+                                    end
+                                end
+
+
+                                ------------------------------------------------
+                                -- 整体画面也受到神威影响
                                 ------------------------------------------------
 
                                 if
@@ -4684,35 +5112,20 @@ CART3R_Module(
                                 then
 
                                     Blur.Size =
-                                        5.2
-                                        +
-                                        DistortionPulse
+                                        (
+                                            5.5
+                                            +
+                                            Pulse
+                                            *
+                                            4.5
+                                        )
                                         *
-                                        3.6
+                                        Remain
                                 end
 
 
                                 ------------------------------------------------
-                                -- 神威光源呼吸
-                                ------------------------------------------------
-
-                                if
-                                    KamuiLight
-                                    and
-                                    KamuiLight.Parent
-                                then
-
-                                    KamuiLight.Brightness =
-                                        3.8
-                                        +
-                                        DistortionPulse
-                                        *
-                                        1.6
-                                end
-
-
-                                ------------------------------------------------
-                                -- 画面产生非常轻微的空间倾斜
+                                -- 相机也被空间拖动
                                 ------------------------------------------------
 
                                 if
@@ -4730,374 +5143,21 @@ CART3R_Module(
                                             0,
 
                                             math.rad(
-                                                TwistPulse
+                                                Twist
                                                 *
-                                                0.13
+                                                0.15
+                                                *
+                                                Remain
                                             ),
 
                                             math.rad(
-                                                TwistPulse
+                                                Twist
                                                 *
-                                                0.35
+                                                0.42
+                                                *
+                                                Remain
                                             )
                                         )
-                                end
-
-                                for _,
-                                    Data
-                                in ipairs(
-                                    SpiralPieces
-                                ) do
-
-                                    local Part =
-                                        Data.Part
-
-
-                                    if
-                                        Part
-                                        and
-                                        Part.Parent
-                                    then
-
-                                        ------------------------------------------------
-                                        -- 神威三维空间漩涡
-                                        ------------------------------------------------
-
-                                        local LayerDirection =
-                                            Data.Layer
-                                            ==
-                                            2
-                                            and
-                                            -1
-                                            or
-                                            1
-
-
-                                        local Angle =
-                                            Data.Angle
-                                            +
-                                            Time
-                                            *
-                                            Data.Speed
-                                            *
-                                            LayerDirection
-
-
-                                        ------------------------------------------------
-                                        -- 越靠中心转得越快
-                                        ------------------------------------------------
-
-                                        local CenterSpeed =
-                                            1
-                                            +
-                                            (
-                                                1
-                                                -
-                                                math.clamp(
-                                                    Data.Radius
-                                                    /
-                                                    4,
-                                                    0,
-                                                    1
-                                                )
-                                            )
-                                            *
-                                            1.45
-
-
-                                        Angle +=
-                                            Time
-                                            *
-                                            CenterSpeed
-                                            *
-                                            0.72
-                                            *
-                                            LayerDirection
-
-
-                                        ------------------------------------------------
-                                        -- 漩涡不断收缩 / 呼吸
-                                        ------------------------------------------------
-
-                                        local SpiralPulse =
-                                            (
-                                                math.sin(
-                                                    Time
-                                                    *
-                                                    4.8
-                                                    +
-                                                    Data.Angle
-                                                )
-                                                *
-                                                0.5
-                                                +
-                                                0.5
-                                            )
-
-
-                                        local Radius =
-                                            Data.Radius
-                                            *
-                                            (
-                                                0.84
-                                                +
-                                                SpiralPulse
-                                                *
-                                                0.15
-                                            )
-
-
-                                        Radius +=
-                                            math.sin(
-                                                Time
-                                                *
-                                                3.6
-                                                +
-                                                Data.Angle
-                                            )
-                                            *
-                                            0.10
-
-
-                                        ------------------------------------------------
-                                        -- 三层空间前后错开
-                                        ------------------------------------------------
-
-                                        local LayerOffset =
-                                            (
-                                                Data.Layer
-                                                -
-                                                2
-                                            )
-                                            *
-                                            0.16
-
-
-                                        local LocalX =
-                                            math.cos(
-                                                Angle
-                                            )
-                                            *
-                                            Radius
-
-
-                                        local LocalY =
-                                            math.sin(
-                                                Angle
-                                            )
-                                            *
-                                            Radius
-                                            *
-                                            0.92
-
-
-                                        ------------------------------------------------
-                                        -- 往空间深处钻
-                                        ------------------------------------------------
-
-                                        local DepthCurve =
-                                            Data.Depth
-                                            +
-                                            (
-                                                (
-                                                    4.2
-                                                    -
-                                                    Radius
-                                                )
-                                                *
-                                                0.22
-                                            )
-
-
-                                        local LocalZ =
-                                            LayerOffset
-                                            -
-                                            DepthCurve
-                                            +
-                                            math.sin(
-                                                Angle
-                                                *
-                                                1.6
-                                                +
-                                                Time
-                                                *
-                                                5.2
-                                            )
-                                            *
-                                            0.12
-
-
-                                        ------------------------------------------------
-                                        -- 漏斗塌陷
-                                        ------------------------------------------------
-
-                                        local Funnel =
-                                            math.clamp(
-                                                1
-                                                -
-                                                Radius
-                                                /
-                                                4,
-                                                0,
-                                                1
-                                            )
-
-
-                                        LocalZ -=
-                                            Funnel
-                                            *
-                                            Funnel
-                                            *
-                                            1.15
-
-
-                                        local WorldPosition =
-                                            (
-                                                VortexCenter.CFrame
-                                                *
-                                                CFrame.new(
-                                                    LocalX,
-                                                    LocalY,
-                                                    LocalZ
-                                                )
-                                            ).Position
-
-
-                                        ------------------------------------------------
-                                        -- 顺着神威流向排列
-                                        ------------------------------------------------
-
-                                        local Tangent =
-                                            (
-                                                VortexCenter.CFrame.RightVector
-                                                *
-                                                (
-                                                    -math.sin(
-                                                        Angle
-                                                    )
-                                                )
-                                            )
-                                            +
-                                            (
-                                                VortexCenter.CFrame.UpVector
-                                                *
-                                                math.cos(
-                                                    Angle
-                                                )
-                                            )
-                                            -
-                                            VortexCenter.CFrame.LookVector
-                                            *
-                                            (
-                                                0.35
-                                                +
-                                                Funnel
-                                                *
-                                                0.8
-                                            )
-
-
-                                        Part.CFrame =
-                                            CFrame.lookAt(
-                                                WorldPosition,
-
-                                                WorldPosition
-                                                +
-                                                Tangent
-                                            )
-
-
-                                        ------------------------------------------------
-                                        -- 越靠中心越被拉长
-                                        ------------------------------------------------
-
-                                        local CenterStretch =
-                                            1
-                                            +
-                                            Funnel
-                                            *
-                                            2.6
-
-
-                                        Part.Size =
-                                            Vector3.new(
-                                                0.045
-                                                +
-                                                Funnel
-                                                *
-                                                0.025,
-
-                                                0.045
-                                                +
-                                                Funnel
-                                                *
-                                                0.025,
-
-                                                (
-                                                    0.68
-                                                    +
-                                                    (
-                                                        Data.Layer
-                                                        *
-                                                        0.11
-                                                    )
-                                                )
-                                                *
-                                                CenterStretch
-                                            )
-
-
-                                        ------------------------------------------------
-                                        -- 全部黑灰色
-                                        ------------------------------------------------
-
-                                        Part.Color =
-                                            Data.Layer
-                                            ==
-                                            1
-
-                                            and
-                                            Color3.fromRGB(
-                                                2,
-                                                2,
-                                                2
-                                            )
-
-                                            or
-                                            Data.Layer
-                                            ==
-                                            2
-
-                                            and
-                                            Color3.fromRGB(
-                                                18,
-                                                18,
-                                                18
-                                            )
-
-                                            or
-                                            Color3.fromRGB(
-                                                38,
-                                                38,
-                                                38
-                                            )
-
-
-                                        Part.Transparency =
-                                            math.clamp(
-                                                0.34
-                                                -
-                                                Funnel
-                                                *
-                                                0.22
-                                                +
-                                                SpiralPulse
-                                                *
-                                                0.08,
-                                                0.06,
-                                                0.48
-                                            )
-                                    end
                                 end
 
                             end
@@ -5486,8 +5546,65 @@ CART3R_Module(
                                 )
 
 
+                            ------------------------------------------------
+                            -- 人物残影围绕神威中心旋卷
+                            ------------------------------------------------
+
+                            local Relative =
+                                Source.Position
+                                -
+                                VortexCenter.Position
+
+
+                            local Distance =
+                                math.max(
+                                    Relative.Magnitude,
+                                    0.01
+                                )
+
+
+                            local WarpAngle =
+                                (
+                                    1
+                                    -
+                                    Ease
+                                )
+                                *
+                                (
+                                    1.4
+                                    +
+                                    2.6
+                                    /
+                                    Distance
+                                )
+
+
+                            local RelativeCFrame =
+                                CFrame.new(
+                                    VortexCenter.Position
+                                )
+                                *
+                                CFrame.Angles(
+                                    0,
+                                    0,
+                                    WarpAngle
+                                )
+                                *
+                                CFrame.new(
+                                    Relative
+                                )
+
+
+                            local WarpedPosition =
+                                RelativeCFrame.Position
+
+
                             Ghost.CFrame =
-                                Source.CFrame
+                                CFrame.new(
+                                    WarpedPosition
+                                )
+                                *
+                                Source.CFrame.Rotation
                                 +
                                 Pull
                                 +
@@ -5848,15 +5965,11 @@ CART3R_Module(
 
 
                 SharinganSound.SoundId =
-                    "rbxassetid://9125555560"
-
-
-                SharinganSound.Volume =
-                    1.35
+                    "rbxassetid://405593386"
 
 
                 SharinganSound.PlaybackSpeed =
-                    0.92
+                    1
 
 
                 SharinganSound.RollOffMode =
@@ -6171,78 +6284,89 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 神威碎片快速收缩
+                -- 神威漩涡自然高速收缩
                 --------------------------------------------------------
 
-                for _,
-                    Data
-                in ipairs(
-                    SpiralPieces
-                ) do
+                CTX.TweenService:
+                    Create(
+                        CollapseValue,
 
-                    local Part =
-                        Data.Part
+                        TweenInfo.new(
+                            0.48,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.In
+                        ),
+
+                        {
+                            Value =
+                                1
+                        }
+                    ):
+                    Play()
 
 
-                    if
-                        Part
-                        and
-                        Part.Parent
-                    then
-
-                        CTX.TweenService:
-                            Create(
-                                Part,
-
-                                TweenInfo.new(
-                                    0.32,
-                                    Enum.EasingStyle.Quint,
-                                    Enum.EasingDirection.In
-                                ),
-
-                                {
-                                    CFrame =
-                                        VortexCenter.CFrame,
-
-                                    Size =
-                                        Vector3.new(
-                                            0.02,
-                                            0.02,
-                                            0.05
-                                        ),
-
-                                    Transparency =
-                                        1
-                                }
-                            ):
-                            Play()
-                    end
-                end
-
+                --------------------------------------------------------
+                -- 中心同步塌陷
+                --------------------------------------------------------
 
                 CTX.TweenService:
                     Create(
                         DarkCore,
 
                         TweenInfo.new(
-                            0.34,
+                            0.48,
                             Enum.EasingStyle.Quint,
                             Enum.EasingDirection.In
                         ),
 
                         {
-                            Size =
-                                Vector3.new(
-                                    0.12,
-                                    0.12,
-                                    0.08
-                                ),
-
                             Transparency =
                                 1
                         }
                     ):
                     Play()
+
+
+                --------------------------------------------------------
+                -- 停止继续制造烟雾
+                -- 已经存在的粒子让 Lifetime 自然结束
+                --------------------------------------------------------
+
+                if Smoke then
+
+                    Smoke.Enabled =
+                        false
+                end
+
+
+                --------------------------------------------------------
+                -- 等 Beam 自己缩进中心以后再关闭
+                --------------------------------------------------------
+
+                task.delay(
+                    0.50,
+
+                    function()
+
+                        for _,
+                            Data
+                        in ipairs(
+                            SpiralBeams
+                        ) do
+
+                            if
+                                Data.Beam
+                                and
+                                Data.Beam.Parent
+                            then
+
+                                Data.Beam.Enabled =
+                                    false
+                            end
+                        end
+
+                    end
+                )
 
 
                 --------------------------------------------------------
@@ -6711,14 +6835,26 @@ TitleImage.ImageTransparency =
                 -- 神威消散
                 --------------------------------------------------------
 
-                if SpiralConnection then
+                --------------------------------------------------------
+                -- 等神威真正缩完再停止更新
+                --------------------------------------------------------
 
-                    SpiralConnection:
-                        Disconnect()
+                task.delay(
+                    0.52,
 
-                    SpiralConnection =
-                        nil
-                end
+                    function()
+
+                        if SpiralConnection then
+
+                            SpiralConnection:
+                                Disconnect()
+
+                            SpiralConnection =
+                                nil
+                        end
+
+                    end
+                )
 
 
                 CTX.TweenService:
