@@ -7404,7 +7404,7 @@ CART3R_Module(
                             ------------------------------------------------
 
                             local VisualPivot =
-                                OriginalRootCFrame
+                                Root.CFrame
                                 *
                                 CFrame.new(
                                     SpiralX,
@@ -7539,6 +7539,13 @@ CART3R_Module(
                             end
 
 
+                            ------------------------------------------------
+                            -- 脸部不参与透明渐显
+                            --
+                            -- 人物一出现
+                            -- 脸立即保持正常
+                            ------------------------------------------------
+
                             for Decal,
                                 OriginalTransparency
                             in pairs(
@@ -7552,20 +7559,7 @@ CART3R_Module(
                                 then
 
                                     Decal.Transparency =
-                                        math.clamp(
-                                            1
-                                            +
-                                            (
-                                                OriginalTransparency
-                                                -
-                                                1
-                                            )
-                                            *
-                                            RevealEase,
-
-                                            0,
-                                            1
-                                        )
+                                        OriginalTransparency
                                 end
                             end
 
@@ -7711,7 +7705,7 @@ CART3R_Module(
 
                         VisualCharacter:
                             PivotTo(
-                                OriginalRootCFrame
+                                Root.CFrame
                             )
 
 
