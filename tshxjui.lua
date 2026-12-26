@@ -31544,28 +31544,26 @@ CART3R_Module(
                             return
                         end
 
-                        pcall(
-                            CTX.ApplyMovementValues
-                        )
-
                         local PlayerEnabled =
                             Library.Toggles.PlayerEnabled
                             and
                             Library.Toggles.PlayerEnabled.Value
 
+                        if not PlayerEnabled then
+                            return
+                        end
+
+                        pcall(
+                            CTX.ApplyMovementValues
+                        )
+
                         if
-                            PlayerEnabled
-                            and
                             Library.Toggles.NoClip
                             and
                             Library.Toggles.NoClip.Value
                         then
 
                             CTX.ApplyNoClip()
-
-                        else
-
-                            CTX.RestoreNoClip()
                         end
                     end
                 )
@@ -31689,13 +31687,19 @@ CART3R_Module(
                                 nil,
                         }
 
-                        CTX.CaptureMovementOriginal()
+                        local PlayerEnabled =
+                            Library.Toggles.PlayerEnabled
+                            and
+                            Library.Toggles.PlayerEnabled.Value
 
-                        CTX.ApplyMovementValues()
+                        if PlayerEnabled then
+
+                            CTX.CaptureMovementOriginal()
+
+                            CTX.ApplyMovementValues()
+                        end
                     end
                 )
-
-        CTX.CaptureMovementOriginal()
 
         print(
             "[CART3R] Player runtime ready"
