@@ -3554,6 +3554,22 @@ CART3R_Module(
                     end
                 )
 
+--------------------------------------------------------
+                -- 神威期间固定真人位置
+                --
+                -- 防止物理 / 斜坡 / 碰撞导致 Root 漂移
+                --------------------------------------------------------
+
+                Root.Anchored =
+                    true
+
+
+                Root.AssemblyLinearVelocity =
+                    Vector3.zero
+
+
+                Root.AssemblyAngularVelocity =
+                    Vector3.zero
 
                 --------------------------------------------------------
                 -- 停止当前人物动画
@@ -7391,9 +7407,7 @@ CART3R_Module(
 
 
                             local SpiralZ =
-                                GlobalWarp
-                                *
-                                1.55
+                                0
 
 
                             ------------------------------------------------
@@ -7985,6 +7999,28 @@ CART3R_Module(
                 -- 无论成功失败
                 -- 真人最后必须完整恢复
                 --------------------------------------------------------
+
+--------------------------------------------------------
+                -- 恢复真人物理状态
+                --------------------------------------------------------
+
+                if
+                    Root
+                    and
+                    Root.Parent
+                then
+
+                    Root.AssemblyLinearVelocity =
+                        Vector3.zero
+
+
+                    Root.AssemblyAngularVelocity =
+                        Vector3.zero
+
+
+                    Root.Anchored =
+                        OriginalAnchored
+                end
 
                 for Part,
                     OriginalTransparency
