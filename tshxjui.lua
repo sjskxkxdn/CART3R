@@ -43402,7 +43402,7 @@ CART3R_Module(
                 true,
 
             AutoLoad =
-                true,
+                false,
         }
 
         --------------------------------------------------------
@@ -44064,8 +44064,8 @@ CART3R_Module(
 
                 CTX.ConfigMeta.AutoLoad =
                     Data.AutoLoad
-                    ~=
-                    false
+                    ==
+                    true
 
                 ------------------------------------------------
                 -- 更新 UI
@@ -46024,24 +46024,6 @@ CART3R_Module(
                 -- 自动加载上次配置
                 ------------------------------------------------
 
-                local AutoLoad =
-                    CTX.ConfigMeta
-                    and
-                    CTX.ConfigMeta.AutoLoad
-                    ==
-                    true
-
-                if
-                    AutoLoad
-                    and
-                    CTX.LoadConfig
-                then
-
-                    CTX.LoadConfig(
-                        CTX.ConfigMeta.Name,
-                        true
-                    )
-                end
 
                 ------------------------------------------------
                 -- 全部加载完成后再绑定自动保存
