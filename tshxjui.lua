@@ -37662,17 +37662,6 @@ RightHeadphone.Position =
 RightHeadphone.Parent =
     TogetherPanel
 
---------------------------------------------------------
--- 右耳机
---------------------------------------------------------
-
-local RightHeadphone =
-    LeftHeadphone:
-        Clone()
-
-RightHeadphone.Parent =
-    TogetherRight
-
 
 --------------------------------------------------------
 -- 加号
