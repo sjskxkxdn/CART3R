@@ -4267,7 +4267,7 @@ CART3R_Module(
 
 
                 local PieceCount =
-                    30
+                    54
 
 
                 for Index =
@@ -4354,6 +4354,19 @@ CART3R_Module(
                             Part =
                                 Piece,
 
+                            Layer =
+                                (
+                                    (
+                                        Index
+                                        -
+                                        1
+                                    )
+                                    %
+                                    3
+                                )
+                                +
+                                1,
+
                             Angle =
                                 (
                                     Index
@@ -4363,21 +4376,25 @@ CART3R_Module(
                                 *
                                 math.pi
                                 *
-                                2,
+                                6,
 
                             Radius =
-                                1.45
+                                0.65
                                 +
                                 (
-                                    Index
+                                    (
+                                        Index
+                                        -
+                                        1
+                                    )
                                     %
-                                    7
+                                    18
                                 )
                                 *
-                                0.28,
+                                0.19,
 
                             Speed =
-                                2.35
+                                2.7
                                 +
                                 (
                                     Index
@@ -4385,16 +4402,20 @@ CART3R_Module(
                                     5
                                 )
                                 *
-                                0.16,
+                                0.18,
 
                             Depth =
                                 (
-                                    Index
+                                    (
+                                        Index
+                                        -
+                                        1
+                                    )
                                     %
-                                    6
+                                    18
                                 )
                                 *
-                                0.09,
+                                0.13,
                         }
                     )
                 end
@@ -4738,56 +4759,118 @@ CART3R_Module(
                                         Part.Parent
                                     then
 
+                                        ------------------------------------------------
+                                        -- 神威三维空间漩涡
+                                        ------------------------------------------------
+
+                                        local LayerDirection =
+                                            Data.Layer
+                                            ==
+                                            2
+                                            and
+                                            -1
+                                            or
+                                            1
+
+
                                         local Angle =
                                             Data.Angle
                                             +
                                             Time
                                             *
                                             Data.Speed
+                                            *
+                                            LayerDirection
 
 
-                                        local Pulse =
+                                        ------------------------------------------------
+                                        -- 越靠中心转得越快
+                                        ------------------------------------------------
+
+                                        local CenterSpeed =
                                             1
                                             +
-                                            math.sin(
-                                                Time
-                                                *
-                                                4
-                                                +
-                                                Data.Angle
+                                            (
+                                                1
+                                                -
+                                                math.clamp(
+                                                    Data.Radius
+                                                    /
+                                                    4,
+                                                    0,
+                                                    1
+                                                )
                                             )
                                             *
-                                            0.055
+                                            1.45
 
 
-                                        local SpiralBreath =
-                                            0.86
-                                            +
-                                            DistortionPulse
+                                        Angle +=
+                                            Time
                                             *
-                                            0.20
+                                            CenterSpeed
+                                            *
+                                            0.72
+                                            *
+                                            LayerDirection
 
 
-                                        local InwardWave =
-                                            math.sin(
-                                                Time
+                                        ------------------------------------------------
+                                        -- 漩涡不断收缩 / 呼吸
+                                        ------------------------------------------------
+
+                                        local SpiralPulse =
+                                            (
+                                                math.sin(
+                                                    Time
+                                                    *
+                                                    4.8
+                                                    +
+                                                    Data.Angle
+                                                )
                                                 *
-                                                4.8
+                                                0.5
                                                 +
-                                                Data.Angle
+                                                0.5
                                             )
-                                            *
-                                            0.24
 
 
                                         local Radius =
                                             Data.Radius
                                             *
-                                            Pulse
+                                            (
+                                                0.84
+                                                +
+                                                SpiralPulse
+                                                *
+                                                0.15
+                                            )
+
+
+                                        Radius +=
+                                            math.sin(
+                                                Time
+                                                *
+                                                3.6
+                                                +
+                                                Data.Angle
+                                            )
                                             *
-                                            SpiralBreath
-                                            +
-                                            InwardWave
+                                            0.10
+
+
+                                        ------------------------------------------------
+                                        -- 三层空间前后错开
+                                        ------------------------------------------------
+
+                                        local LayerOffset =
+                                            (
+                                                Data.Layer
+                                                -
+                                                2
+                                            )
+                                            *
+                                            0.16
 
 
                                         local LocalX =
@@ -4805,33 +4888,67 @@ CART3R_Module(
                                             *
                                             Radius
                                             *
-                                            1.08
+                                            0.92
 
 
-                                        local TwistDepth =
-                                            math.sin(
-                                                Angle
+                                        ------------------------------------------------
+                                        -- 往空间深处钻
+                                        ------------------------------------------------
+
+                                        local DepthCurve =
+                                            Data.Depth
+                                            +
+                                            (
+                                                (
+                                                    4.2
+                                                    -
+                                                    Radius
+                                                )
                                                 *
-                                                2.45
-                                                +
-                                                Time
-                                                *
-                                                5.9
+                                                0.22
                                             )
 
 
                                         local LocalZ =
-                                            TwistDepth
-                                            *
-                                            (
-                                                0.16
-                                                +
-                                                Radius
-                                                *
-                                                0.15
-                                            )
+                                            LayerOffset
+                                            -
+                                            DepthCurve
                                             +
-                                            Data.Depth
+                                            math.sin(
+                                                Angle
+                                                *
+                                                1.6
+                                                +
+                                                Time
+                                                *
+                                                5.2
+                                            )
+                                            *
+                                            0.12
+
+
+                                        ------------------------------------------------
+                                        -- 漏斗塌陷
+                                        ------------------------------------------------
+
+                                        local Funnel =
+                                            math.clamp(
+                                                1
+                                                -
+                                                Radius
+                                                /
+                                                4,
+                                                0,
+                                                1
+                                            )
+
+
+                                        LocalZ -=
+                                            Funnel
+                                            *
+                                            Funnel
+                                            *
+                                            1.15
 
 
                                         local WorldPosition =
@@ -4845,6 +4962,10 @@ CART3R_Module(
                                                 )
                                             ).Position
 
+
+                                        ------------------------------------------------
+                                        -- 顺着神威流向排列
+                                        ------------------------------------------------
 
                                         local Tangent =
                                             (
@@ -4864,6 +4985,16 @@ CART3R_Module(
                                                     Angle
                                                 )
                                             )
+                                            -
+                                            VortexCenter.CFrame.LookVector
+                                            *
+                                            (
+                                                0.35
+                                                +
+                                                Funnel
+                                                *
+                                                0.8
+                                            )
 
 
                                         Part.CFrame =
@@ -4876,15 +5007,95 @@ CART3R_Module(
                                             )
 
 
-                                        Part.CFrame *=
-                                            CFrame.Angles(
-                                                0,
-                                                0,
-                                                Time
-                                                *
-                                                1.8
+                                        ------------------------------------------------
+                                        -- 越靠中心越被拉长
+                                        ------------------------------------------------
+
+                                        local CenterStretch =
+                                            1
+                                            +
+                                            Funnel
+                                            *
+                                            2.6
+
+
+                                        Part.Size =
+                                            Vector3.new(
+                                                0.045
                                                 +
-                                                Data.Angle
+                                                Funnel
+                                                *
+                                                0.025,
+
+                                                0.045
+                                                +
+                                                Funnel
+                                                *
+                                                0.025,
+
+                                                (
+                                                    0.68
+                                                    +
+                                                    (
+                                                        Data.Layer
+                                                        *
+                                                        0.11
+                                                    )
+                                                )
+                                                *
+                                                CenterStretch
+                                            )
+
+
+                                        ------------------------------------------------
+                                        -- 全部黑灰色
+                                        ------------------------------------------------
+
+                                        Part.Color =
+                                            Data.Layer
+                                            ==
+                                            1
+
+                                            and
+                                            Color3.fromRGB(
+                                                2,
+                                                2,
+                                                2
+                                            )
+
+                                            or
+                                            Data.Layer
+                                            ==
+                                            2
+
+                                            and
+                                            Color3.fromRGB(
+                                                18,
+                                                18,
+                                                18
+                                            )
+
+                                            or
+                                            Color3.fromRGB(
+                                                38,
+                                                38,
+                                                38
+                                            )
+
+
+                                        Part.Transparency =
+                                            math.clamp(
+                                                0.34
+                                                -
+                                                Funnel
+                                                *
+                                                0.22
+                                                +
+                                                SpiralPulse
+                                                *
+                                                0.08,
+                                                0.06,
+                                                0.48
                                             )
                                     end
                                 end
@@ -4958,14 +5169,14 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 分段显现身体
+                -- 神威扭曲式人物现身
                 --------------------------------------------------------
 
-                local TotalParts =
-                    #RevealParts
+                local WarpParts =
+                    {}
 
 
-                for Index,
+                for _,
                     Part
                 in ipairs(
                     RevealParts
@@ -4977,58 +5188,484 @@ CART3R_Module(
                         Part.Parent
                     then
 
-                        local OriginalTransparency =
-                            SavedParts[
-                                Part
-                            ]
-                            or
-                            0
-
-
                         Part.LocalTransparencyModifier =
-                            0.82
+                            0.72
 
 
-                        CTX.TweenService:
-                            Create(
-                                Part,
+                        local Success,
+                            Ghost =
+                            pcall(
+                                function()
 
-                                TweenInfo.new(
-                                    0.28,
-                                    Enum.EasingStyle.Quint,
-                                    Enum.EasingDirection.Out
-                                ),
+                                    local Clone =
+                                        Part:
+                                            Clone()
 
+
+                                    for _,
+                                        Object
+                                    in ipairs(
+                                        Clone:
+                                            GetDescendants()
+                                    ) do
+
+                                        if
+                                            Object:IsA(
+                                                "Decal"
+                                            )
+                                            or
+                                            Object:IsA(
+                                                "Texture"
+                                            )
+                                            or
+                                            Object:IsA(
+                                                "Attachment"
+                                            )
+                                            or
+                                            Object:IsA(
+                                                "JointInstance"
+                                            )
+                                            or
+                                            Object:IsA(
+                                                "Motor6D"
+                                            )
+                                        then
+
+                                            Object:
+                                                Destroy()
+                                        end
+                                    end
+
+
+                                    Clone.Name =
+                                        "CART3R_KAMUI_WARP_GHOST"
+
+
+                                    Clone.Anchored =
+                                        true
+
+                                    Clone.CanCollide =
+                                        false
+
+                                    Clone.CanTouch =
+                                        false
+
+                                    Clone.CanQuery =
+                                        false
+
+                                    Clone.CastShadow =
+                                        false
+
+
+                                    Clone.Material =
+                                        Enum.Material.SmoothPlastic
+
+
+                                    Clone.Color =
+                                        Color3.fromRGB(
+                                            4,
+                                            4,
+                                            4
+                                        )
+
+
+                                    Clone.Transparency =
+                                        0.50
+
+
+                                    Clone.Parent =
+                                        Effects
+
+
+                                    return Clone
+                                end
+                            )
+
+
+                        if
+                            Success
+                            and
+                            Ghost
+                        then
+
+                            table.insert(
+                                WarpParts,
                                 {
-                                    LocalTransparencyModifier =
-                                        OriginalTransparency
+                                    Source =
+                                        Part,
+
+                                    Ghost =
+                                        Ghost,
+
+                                    Seed =
+                                        math.random()
+                                        *
+                                        math.pi
+                                        *
+                                        2,
                                 }
-                            ):
-                            Play()
+                            )
+                        end
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 连续神威扭曲
+                --------------------------------------------------------
+
+                local WarpStart =
+                    os.clock()
+
+
+                local WarpDuration =
+                    1.20
+
+
+                while
+                    os.clock()
+                    -
+                    WarpStart
+                    <
+                    WarpDuration
+                do
+
+                    local Elapsed =
+                        os.clock()
+                        -
+                        WarpStart
+
+
+                    local Alpha =
+                        math.clamp(
+                            Elapsed
+                            /
+                            WarpDuration,
+                            0,
+                            1
+                        )
+
+
+                    local Ease =
+                        1
+                        -
+                        (
+                            1
+                            -
+                            Alpha
+                        )
+                        ^
+                        3
+
+
+                    ----------------------------------------------------
+                    -- 人物整体连续恢复
+                    ----------------------------------------------------
+
+                    for _,
+                        Part
+                    in ipairs(
+                        RevealParts
+                    ) do
+
+                        if
+                            Part
+                            and
+                            Part.Parent
+                        then
+
+                            local OriginalTransparency =
+                                SavedParts[
+                                    Part
+                                ]
+                                or
+                                0
+
+
+                            Part.LocalTransparencyModifier =
+                                0.72
+                                *
+                                (
+                                    1
+                                    -
+                                    Ease
+                                )
+                                +
+                                OriginalTransparency
+                                *
+                                Ease
+                        end
                     end
 
 
                     ----------------------------------------------------
-                    -- 越靠前的部件出现越明显
+                    -- 黑色残影被神威拉进去
                     ----------------------------------------------------
 
-                    local Delay =
-                        TotalParts > 0
-                        and
-                        math.clamp(
-                            0.52
-                            /
-                            TotalParts,
-                            0.012,
-                            0.045
+                    for _,
+                        Data
+                    in ipairs(
+                        WarpParts
+                    ) do
+
+                        local Source =
+                            Data.Source
+
+
+                        local Ghost =
+                            Data.Ghost
+
+
+                        if
+                            Source
+                            and
+                            Source.Parent
+                            and
+                            Ghost
+                            and
+                            Ghost.Parent
+                        then
+
+                            local Direction =
+                                VortexCenter.Position
+                                -
+                                Source.Position
+
+
+                            if
+                                Direction.Magnitude
+                                >
+                                0.001
+                            then
+
+                                Direction =
+                                    Direction.Unit
+
+                            else
+
+                                Direction =
+                                    Vector3.zero
+                            end
+
+
+                            local Strength =
+                                1
+                                -
+                                Ease
+
+
+                            local Spiral =
+                                math.sin(
+                                    Elapsed
+                                    *
+                                    11
+                                    +
+                                    Data.Seed
+                                )
+
+
+                            local Side =
+                                OriginalRootCFrame.RightVector
+                                *
+                                Spiral
+                                *
+                                0.36
+                                *
+                                Strength
+
+
+                            local Pull =
+                                Direction
+                                *
+                                (
+                                    0.45
+                                    +
+                                    Strength
+                                    *
+                                    1.35
+                                )
+
+
+                            Ghost.CFrame =
+                                Source.CFrame
+                                +
+                                Pull
+                                +
+                                Side
+
+
+                            local BaseSize =
+                                Source.Size
+
+
+                            Ghost.Size =
+                                Vector3.new(
+                                    BaseSize.X
+                                    *
+                                    (
+                                        1
+                                        -
+                                        Strength
+                                        *
+                                        0.18
+                                    ),
+
+                                    BaseSize.Y
+                                    *
+                                    (
+                                        1
+                                        -
+                                        Strength
+                                        *
+                                        0.10
+                                    ),
+
+                                    BaseSize.Z
+                                    *
+                                    (
+                                        1
+                                        +
+                                        Strength
+                                        *
+                                        1.8
+                                    )
+                                )
+
+
+                            Ghost.Transparency =
+                                0.42
+                                +
+                                Ease
+                                *
+                                0.58
+                        end
+                    end
+
+
+                    ----------------------------------------------------
+                    -- 人物本身也被神威旋拧
+                    ----------------------------------------------------
+
+                    Root.CFrame =
+                        OriginalRootCFrame
+                        *
+                        CFrame.new(
+                            math.sin(
+                                Elapsed
+                                *
+                                7
+                            )
+                            *
+                            0.10
+                            *
+                            (
+                                1
+                                -
+                                Ease
+                            ),
+
+                            math.cos(
+                                Elapsed
+                                *
+                                6
+                            )
+                            *
+                            0.07
+                            *
+                            (
+                                1
+                                -
+                                Ease
+                            ),
+
+                            (
+                                1
+                                -
+                                Ease
+                            )
+                            *
+                            1.75
                         )
-                        or
-                        0.02
+                        *
+                        CFrame.Angles(
+                            0,
+
+                            math.rad(
+                                math.sin(
+                                    Elapsed
+                                    *
+                                    6
+                                )
+                                *
+                                12
+                                *
+                                (
+                                    1
+                                    -
+                                    Ease
+                                )
+                            ),
+
+                            math.rad(
+                                math.sin(
+                                    Elapsed
+                                    *
+                                    9
+                                )
+                                *
+                                5
+                                *
+                                (
+                                    1
+                                    -
+                                    Ease
+                                )
+                            )
+                        )
 
 
-                    task.wait(
-                        Delay
-                    )
+                    CTX.RunService.RenderStepped:
+                        Wait()
+                end
+
+
+                Root.CFrame =
+                    OriginalRootCFrame
+
+
+                for Part,
+                    Transparency
+                in pairs(
+                    SavedParts
+                ) do
+
+                    if
+                        Part
+                        and
+                        Part.Parent
+                    then
+
+                        Part.LocalTransparencyModifier =
+                            Transparency
+                    end
+                end
+
+
+                for _,
+                    Data
+                in ipairs(
+                    WarpParts
+                ) do
+
+                    if
+                        Data.Ghost
+                        and
+                        Data.Ghost.Parent
+                    then
+
+                        Data.Ghost:
+                            Destroy()
+                    end
                 end
 
 
@@ -5197,8 +5834,55 @@ CART3R_Module(
                     )
 
 
-                EyeAttachment.Parent =
+                --------------------------------------------------------
+                -- 写轮眼启动音效
+                --------------------------------------------------------
+
+                local SharinganSound =
+                    Instance.new(
+                        "Sound"
+                    )
+
+                SharinganSound.Name =
+                    "CART3R_SHARINGAN_SOUND"
+
+
+                SharinganSound.SoundId =
+                    "rbxassetid://9125555560"
+
+
+                SharinganSound.Volume =
+                    1.35
+
+
+                SharinganSound.PlaybackSpeed =
+                    0.92
+
+
+                SharinganSound.RollOffMode =
+                    Enum.RollOffMode.InverseTapered
+
+
+                SharinganSound.RollOffMinDistance =
+                    8
+
+
+                SharinganSound.RollOffMaxDistance =
+                    60
+
+
+                SharinganSound.Parent =
                     Head
+
+
+                pcall(
+                    function()
+
+                        SharinganSound:
+                            Play()
+
+                    end
+                )
 
 
                 local EyeLight =
@@ -5209,8 +5893,8 @@ CART3R_Module(
                 EyeLight.Color =
                     Color3.fromRGB(
                         255,
-                        15,
-                        28
+                        8,
+                        20
                     )
 
                 EyeLight.Brightness =
@@ -5238,7 +5922,10 @@ CART3R_Module(
 
                         {
                             Brightness =
-                                8
+                                14,
+
+                            Range =
+                                15
                         }
                     ):
                     Play()
@@ -5261,8 +5948,8 @@ CART3R_Module(
 
                 EyeGui.Size =
                     UDim2.fromOffset(
-                        22,
-                        22
+                        56,
+                        56
                     )
 
                 EyeGui.AlwaysOnTop =
@@ -5274,6 +5961,84 @@ CART3R_Module(
                 EyeGui.Parent =
                     EyeAttachment
 
+--------------------------------------------------------
+                -- 写轮眼外层辉光
+                --------------------------------------------------------
+
+                local OuterGlow =
+                    Instance.new(
+                        "Frame"
+                    )
+
+                OuterGlow.AnchorPoint =
+                    Vector2.new(
+                        0.5,
+                        0.5
+                    )
+
+                OuterGlow.Position =
+                    UDim2.fromScale(
+                        0.5,
+                        0.5
+                    )
+
+                OuterGlow.Size =
+                    UDim2.fromScale(
+                        0,
+                        0
+                    )
+
+                OuterGlow.BackgroundColor3 =
+                    Color3.fromRGB(
+                        255,
+                        8,
+                        24
+                    )
+
+                OuterGlow.BackgroundTransparency =
+                    0.72
+
+                OuterGlow.BorderSizePixel =
+                    0
+
+                OuterGlow.Parent =
+                    EyeGui
+
+
+                local OuterCorner =
+                    Instance.new(
+                        "UICorner"
+                    )
+
+                OuterCorner.CornerRadius =
+                    UDim.new(
+                        1,
+                        0
+                    )
+
+                OuterCorner.Parent =
+                    OuterGlow
+
+
+                CTX.TweenService:
+                    Create(
+                        OuterGlow,
+
+                        TweenInfo.new(
+                            0.16,
+                            Enum.EasingStyle.Back,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Size =
+                                UDim2.fromScale(
+                                    1,
+                                    1
+                                )
+                        }
+                    ):
+                    Play()
 
                 local EyeDot =
                     Instance.new(
