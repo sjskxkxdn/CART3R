@@ -18710,6 +18710,11 @@ CTX.GetGDPlayableEntry =
                     end
                 end
 
+                local CurrentResult =
+                    CTX.MusicState.CurrentResult
+                    or
+                    {}
+
                 table.insert(
                     CTX.MusicFavorites,
                     {
@@ -18718,17 +18723,40 @@ CTX.GetGDPlayableEntry =
                         name =
                             CTX.MusicState.CurrentTitle
                             or
+                            CurrentResult.name
+                            or
                             "网易云歌曲",
 
                         artist =
                             CTX.MusicState.CurrentUploader
                             or
+                            CurrentResult.artist
+                            or
                             "",
+
+                        album =
+                            CurrentResult.album,
+
+                        cover =
+                            CurrentResult.cover,
+
+                        pic_id =
+                            CurrentResult.pic_id,
+
+                        lyric_id =
+                            CurrentResult.lyric_id,
 
                         duration =
                             CTX.MusicState.Duration
                             or
+                            CurrentResult.duration
+                            or
                             0,
+
+                        source =
+                            CurrentResult.source
+                            or
+                            "netease",
                     }
                 )
 
@@ -37062,6 +37090,164 @@ CART3R_Module(
             "rbxassetid://507766951",
         }
 
+local function GetRandomR15WalkAnimation()
+
+            local Animations =
+                CTX.EmoteState
+                and
+                CTX.EmoteState.Animations
+
+            if
+                type(Animations)
+                ~=
+                "table"
+                or
+                #Animations
+                ==
+                0
+                or
+                type(
+                    CTX.ResolveAnimationBundle
+                )
+                ~=
+                "function"
+            then
+
+                return R15_WALK
+            end
+
+            local StartIndex =
+                math.random(
+                    1,
+                    #Animations
+                )
+
+            for Offset = 0,
+                #Animations - 1
+            do
+
+                local Index =
+                    (
+                        StartIndex
+                        +
+                        Offset
+                        -
+                        1
+                    )
+                    %
+                    #Animations
+                    +
+                    1
+
+                local Data =
+                    Animations[
+                        Index
+                    ]
+
+                if
+                    Data
+                    and
+                    type(
+                        Data.bundledItems
+                    )
+                    ==
+                    "table"
+                then
+
+                    local Success,
+                        Mappings =
+                        pcall(
+                            CTX.ResolveAnimationBundle,
+                            Data.bundledItems
+                        )
+
+                    if
+                        Success
+                        and
+                        type(Mappings)
+                        ==
+                        "table"
+                    then
+
+                        local WalkAnimations =
+                            {}
+
+                        for _,
+                            Mapping
+                        in ipairs(
+                            Mappings
+                        ) do
+
+                            local Category =
+                                string.lower(
+                                    tostring(
+                                        Mapping.category
+                                        or
+                                        ""
+                                    )
+                                )
+
+                            local Name =
+                                string.lower(
+                                    tostring(
+                                        Mapping.name
+                                        or
+                                        ""
+                                    )
+                                )
+
+                            if
+                                Mapping.animationId
+                                and
+                                Mapping.animationId
+                                ~=
+                                ""
+                                and
+                                (
+                                    string.find(
+                                        Category,
+                                        "walk",
+                                        1,
+                                        true
+                                    )
+                                    or
+                                    string.find(
+                                        Name,
+                                        "walk",
+                                        1,
+                                        true
+                                    )
+                                )
+                            then
+
+                                WalkAnimations[
+                                    #WalkAnimations + 1
+                                ] =
+                                    Mapping.animationId
+                            end
+                        end
+
+                        if
+                            #WalkAnimations
+                            >
+                            0
+                        then
+
+                            return
+                                WalkAnimations[
+                                    math.random(
+                                        1,
+                                        #WalkAnimations
+                                    )
+                                ]
+                        end
+                    end
+                end
+            end
+
+            return R15_WALK
+        end
+
         --------------------------------------------------------
         -- STATE
         --------------------------------------------------------
@@ -38477,18 +38663,7 @@ CART3R_Module(
                             Username
                         )
 
-                    if
-                        User
-                        and
-                        not Used[
-                            User.UserId
-                        ]
-                    then
-
-                        Used[
-                            User.UserId
-                        ] =
-                            true
+                    if User then
 
                         Result[
                             #Result + 1
@@ -38503,7 +38678,7 @@ CART3R_Module(
                             ..
                             tostring(Slot)
                             ..
-                            " 个用户名无效或重复："
+                            " 个用户名无效："
                             ..
                             tostring(
                                 Username
@@ -38652,7 +38827,7 @@ CART3R_Module(
             else
 
                 WalkAnimation.AnimationId =
-                    R15_WALK
+                    GetRandomR15WalkAnimation()
             end
 
             local WalkTrack
@@ -42513,7 +42688,7 @@ EdoCoffinCameraShake()
                     else
 
                         Animation.AnimationId =
-                            R15_WALK
+                            GetRandomR15WalkAnimation()
                     end
 
                     local Track
