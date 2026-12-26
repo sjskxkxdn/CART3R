@@ -4261,6 +4261,182 @@ CART3R_Module(
                 local SpiralBeams =
                     {}
 
+--------------------------------------------------------
+                -- 原版风格 Kamui 空间纹理
+                --------------------------------------------------------
+
+                local KamuiGui =
+                    Instance.new(
+                        "BillboardGui"
+                    )
+
+                KamuiGui.Name =
+                    "CART3R_KAMUI_SWIRL"
+
+
+                KamuiGui.Adornee =
+                    VortexCenter
+
+
+                KamuiGui.Size =
+                    UDim2.fromOffset(
+                        560,
+                        560
+                    )
+
+
+                KamuiGui.AlwaysOnTop =
+                    false
+
+
+                KamuiGui.LightInfluence =
+                    1
+
+
+                KamuiGui.Parent =
+                    VortexCenter
+
+
+                --------------------------------------------------------
+                -- 第一层
+                --------------------------------------------------------
+
+                local KamuiLayer1 =
+                    Instance.new(
+                        "ImageLabel"
+                    )
+
+                KamuiLayer1.AnchorPoint =
+                    Vector2.new(
+                        0.5,
+                        0.5
+                    )
+
+                KamuiLayer1.Position =
+                    UDim2.fromScale(
+                        0.5,
+                        0.5
+                    )
+
+                KamuiLayer1.Size =
+                    UDim2.fromScale(
+                        1,
+                        1
+                    )
+
+                KamuiLayer1.BackgroundTransparency =
+                    1
+
+
+                KamuiLayer1.Image =
+                    "rbxassetid://126390991689474"
+
+
+                KamuiLayer1.ImageColor3 =
+                    Color3.fromRGB(
+                        4,
+                        4,
+                        4
+                    )
+
+
+                KamuiLayer1.ImageTransparency =
+                    0.16
+
+
+                KamuiLayer1.Parent =
+                    KamuiGui
+
+
+                --------------------------------------------------------
+                -- 第二层
+                --------------------------------------------------------
+
+                local KamuiLayer2 =
+                    KamuiLayer1:
+                        Clone()
+
+
+                KamuiLayer2.Size =
+                    UDim2.fromScale(
+                        0.76,
+                        0.76
+                    )
+
+
+                KamuiLayer2.ImageColor3 =
+                    Color3.fromRGB(
+                        26,
+                        26,
+                        26
+                    )
+
+
+                KamuiLayer2.ImageTransparency =
+                    0.28
+
+
+                KamuiLayer2.Parent =
+                    KamuiGui
+
+
+                --------------------------------------------------------
+                -- 中心黑色空间凹陷
+                --------------------------------------------------------
+
+                local KamuiCoreGui =
+                    Instance.new(
+                        "Frame"
+                    )
+
+                KamuiCoreGui.AnchorPoint =
+                    Vector2.new(
+                        0.5,
+                        0.5
+                    )
+
+                KamuiCoreGui.Position =
+                    UDim2.fromScale(
+                        0.5,
+                        0.5
+                    )
+
+                KamuiCoreGui.Size =
+                    UDim2.fromScale(
+                        0.18,
+                        0.18
+                    )
+
+                KamuiCoreGui.BackgroundColor3 =
+                    Color3.fromRGB(
+                        0,
+                        0,
+                        0
+                    )
+
+                KamuiCoreGui.BackgroundTransparency =
+                    0.05
+
+                KamuiCoreGui.BorderSizePixel =
+                    0
+
+                KamuiCoreGui.Parent =
+                    KamuiGui
+
+
+                local KamuiCoreCorner =
+                    Instance.new(
+                        "UICorner"
+                    )
+
+                KamuiCoreCorner.CornerRadius =
+                    UDim.new(
+                        1,
+                        0
+                    )
+
+                KamuiCoreCorner.Parent =
+                    KamuiCoreGui
 
                 local CollapseValue =
                     Instance.new(
@@ -4819,6 +4995,120 @@ CART3R_Module(
                                         )
                                 end
 
+------------------------------------------------
+                                -- Kamui 纹理本体持续扭曲
+                                ------------------------------------------------
+
+                                if
+                                    KamuiLayer1
+                                    and
+                                    KamuiLayer1.Parent
+                                then
+
+                                    KamuiLayer1.Rotation =
+                                        Time
+                                        *
+                                        105
+
+
+                                    KamuiLayer1.Size =
+                                        UDim2.fromScale(
+                                            (
+                                                0.92
+                                                +
+                                                Pulse
+                                                *
+                                                0.13
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                1.04
+                                                -
+                                                Pulse
+                                                *
+                                                0.15
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
+
+
+                                if
+                                    KamuiLayer2
+                                    and
+                                    KamuiLayer2.Parent
+                                then
+
+                                    KamuiLayer2.Rotation =
+                                        -
+                                        Time
+                                        *
+                                        145
+
+
+                                    KamuiLayer2.Size =
+                                        UDim2.fromScale(
+                                            (
+                                                0.68
+                                                +
+                                                Pulse
+                                                *
+                                                0.12
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                0.80
+                                                -
+                                                Pulse
+                                                *
+                                                0.12
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
+
+
+                                if
+                                    KamuiCoreGui
+                                    and
+                                    KamuiCoreGui.Parent
+                                then
+
+                                    KamuiCoreGui.Rotation =
+                                        Time
+                                        *
+                                        190
+
+
+                                    KamuiCoreGui.Size =
+                                        UDim2.fromScale(
+                                            (
+                                                0.14
+                                                +
+                                                Pulse
+                                                *
+                                                0.08
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                0.20
+                                                -
+                                                Pulse
+                                                *
+                                                0.07
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
 
                                 ------------------------------------------------
                                 -- 三层空间漩涡
@@ -5253,7 +5543,7 @@ CART3R_Module(
 
                 --------------------------------------------------------
                 -- 本地神威视觉人物
-                -- 真实 Character 不移动
+                -- 人物围绕固定空间中心扭曲
                 --------------------------------------------------------
 
                 local KamuiVisualParts =
@@ -5261,15 +5551,17 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 神威中心基准
+                -- 关键：
+                -- 人物使用固定坐标系
+                -- 不继承 VortexCenter 自己的旋转
                 --------------------------------------------------------
 
-                local VortexBaseCFrame =
-                    VortexCenter.CFrame
+                local CharacterWarpCFrame =
+                    VortexBaseCFrame
 
 
                 --------------------------------------------------------
-                -- 复制一个只在客户端显示的视觉人物
+                -- 创建视觉人物
                 --------------------------------------------------------
 
                 for Index,
@@ -5301,18 +5593,14 @@ CART3R_Module(
                                     Clone.Anchored =
                                         true
 
-
                                     Clone.CanCollide =
                                         false
-
 
                                     Clone.CanTouch =
                                         false
 
-
                                     Clone.CanQuery =
                                         false
-
 
                                     Clone.CastShadow =
                                         false
@@ -5323,7 +5611,8 @@ CART3R_Module(
 
 
                                     ------------------------------------------------
-                                    -- 去掉所有会限制部件运动的连接
+                                    -- 删除连接
+                                    -- 保留原人物纹理 / 脸
                                     ------------------------------------------------
 
                                     for _,
@@ -5349,16 +5638,6 @@ CART3R_Module(
 
                                             Object:
                                                 Destroy()
-
-
-                                        elseif
-                                            Object:IsA(
-                                                "Decal"
-                                            )
-                                        then
-
-                                            Object.Transparency =
-                                                0
                                         end
                                     end
 
@@ -5379,104 +5658,110 @@ CART3R_Module(
                         then
 
                             ------------------------------------------------
-                            -- 黑色神威拖影
+                            -- Head 不生成残影
+                            -- 防止脸被黑影覆盖
                             ------------------------------------------------
 
                             local Ghost =
-                                Visual:
-                                    Clone()
+                                nil
 
 
-                            Ghost.Name =
-                                "CART3R_KAMUI_GHOST"
+                            if
+                                Source.Name
+                                ~=
+                                "Head"
+                            then
+
+                                local GhostSuccess,
+                                    GhostClone =
+                                    pcall(
+                                        function()
+
+                                            local Clone =
+                                                Visual:
+                                                    Clone()
 
 
-                            ------------------------------------------------
-                            -- 神威空间残影
-                            -- 不再把人物染成纯黑
-                            ------------------------------------------------
-
-                            Ghost.Color =
-                                Visual.Color
+                                            Clone.Name =
+                                                "CART3R_KAMUI_GHOST"
 
 
-                            Ghost.Material =
-                                Visual.Material
+                                            Clone.Transparency =
+                                                0.90
 
 
-                            Ghost.Transparency =
-                                0.86
+                                            Clone.CastShadow =
+                                                false
 
 
-                            ------------------------------------------------
-                            -- 去掉残影纹理
-                            ------------------------------------------------
+                                            ------------------------------------------------
+                                            -- 残影保留人物颜色
+                                            -- 不再使用纯黑
+                                            ------------------------------------------------
 
-                            for _,
-                                Object
-                            in ipairs(
-                                Ghost:
-                                    GetDescendants()
-                            ) do
+                                            Clone.Color =
+                                                Source.Color
+
+
+                                            Clone.Material =
+                                                Source.Material
+
+
+                                            ------------------------------------------------
+                                            -- 只去掉残影上的脸 / 图案
+                                            ------------------------------------------------
+
+                                            for _,
+                                                Object
+                                            in ipairs(
+                                                Clone:
+                                                    GetDescendants()
+                                            ) do
+
+                                                if
+                                                    Object:IsA(
+                                                        "Decal"
+                                                    )
+                                                    or
+                                                    Object:IsA(
+                                                        "Texture"
+                                                    )
+                                                then
+
+                                                    Object:
+                                                        Destroy()
+                                                end
+                                            end
+
+
+                                            Clone.Parent =
+                                                Effects
+
+
+                                            return Clone
+                                        end
+                                    )
+
 
                                 if
-                                    Object:IsA(
-                                        "Decal"
-                                    )
-                                    or
-                                    Object:IsA(
-                                        "Texture"
-                                    )
+                                    GhostSuccess
                                 then
 
-                                    Object:
-                                        Destroy()
-
-
-                                elseif
-                                    Object:IsA(
-                                        "SpecialMesh"
-                                    )
-                                then
-
-                                    Object.TextureId =
-                                        ""
+                                    Ghost =
+                                        GhostClone
                                 end
                             end
 
 
-                            if
-                                Ghost:IsA(
-                                    "MeshPart"
-                                )
-                            then
-
-                                Ghost.TextureID =
-                                    ""
-                            end
-
-
-                            Ghost.Parent =
-                                Effects
-
-
                             ------------------------------------------------
-                            -- 保存该部件相对于神威中心的位置
+                            -- 保存相对固定空间中心的位置
                             ------------------------------------------------
 
-                            local CenterLocalCFrame =
-                                VortexBaseCFrame:
+                            local LocalCFrame =
+                                CharacterWarpCFrame:
                                     ToObjectSpace(
                                         Source.CFrame
                                     )
-
-
-                            local CenterLocalPosition =
-                                CenterLocalCFrame.Position
-
-
-                            local CenterLocalRotation =
-                                CenterLocalCFrame.Rotation
 
 
                             table.insert(
@@ -5491,26 +5776,22 @@ CART3R_Module(
                                     Ghost =
                                         Ghost,
 
+                                    LocalPosition =
+                                        LocalCFrame.Position,
+
+                                    LocalRotation =
+                                        LocalCFrame.Rotation,
+
                                     OriginalSize =
                                         Source.Size,
 
                                     OriginalTransparency =
                                         Source.Transparency,
 
-                                    LocalPosition =
-                                        CenterLocalPosition,
-
-                                    LocalRotation =
-                                        CenterLocalRotation,
-
                                     Seed =
                                         Index
                                         *
-                                        0.73
-                                        +
-                                        math.random()
-                                        *
-                                        0.4,
+                                        0.67,
                                 }
                             )
                         end
@@ -5519,7 +5800,7 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 真实角色继续完全隐藏
+                -- 隐藏真实人物
                 --------------------------------------------------------
 
                 for Part,
@@ -5541,9 +5822,7 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 神威人物空间扭曲现身
-                -- 人物自身保持正常朝向
-                -- 只扭曲身体空间位置
+                -- 神威扭曲现身
                 --------------------------------------------------------
 
                 local WarpStart =
@@ -5553,10 +5832,6 @@ CART3R_Module(
                 local WarpDuration =
                     1.55
 
-
-                --------------------------------------------------------
-                -- 神威扭曲阶段
-                --------------------------------------------------------
 
                 while
                     os.clock()
@@ -5583,7 +5858,7 @@ CART3R_Module(
 
 
                     ----------------------------------------------------
-                    -- 平滑恢复曲线
+                    -- Smooth Quint
                     ----------------------------------------------------
 
                     local Ease =
@@ -5605,7 +5880,7 @@ CART3R_Module(
 
 
                     ----------------------------------------------------
-                    -- 每个身体部位被同一神威空间场卷曲
+                    -- 每个身体区域沿空间漩涡分布
                     ----------------------------------------------------
 
                     for Index,
@@ -5618,98 +5893,86 @@ CART3R_Module(
                             Data.Visual
 
 
-                        local Ghost =
-                            Data.Ghost
-
-
                         if
                             Visual
                             and
                             Visual.Parent
                         then
 
-                            local LocalPosition =
+                            local Position =
                                 Data.LocalPosition
 
 
-                            ------------------------------------------------
-                            -- 身体部位离神威中心距离
-                            ------------------------------------------------
-
                             local Radius =
                                 math.sqrt(
-                                    LocalPosition.X
+                                    Position.X
                                     *
-                                    LocalPosition.X
+                                    Position.X
                                     +
-                                    LocalPosition.Y
+                                    Position.Y
                                     *
-                                    LocalPosition.Y
+                                    Position.Y
                                 )
 
+
+                            ------------------------------------------------
+                            -- 原本角度
+                            ------------------------------------------------
 
                             local BaseAngle =
                                 math.atan2(
-                                    LocalPosition.Y,
-                                    LocalPosition.X
+                                    Position.Y,
+                                    Position.X
                                 )
 
 
                             ------------------------------------------------
-                            -- 不同高度获得不同空间扭曲
-                            -- 形成身体被拧成漩涡的轮廓
+                            -- 神威旋拧
+                            --
+                            -- 不让人物整个旋转
+                            -- 只改变身体各区域的位置
                             ------------------------------------------------
 
-                            local HeightPhase =
-                                LocalPosition.Y
+                            local HeightTwist =
+                                Position.Y
                                 *
-                                0.62
+                                0.34
 
 
-                            local PartPhase =
-                                Index
-                                *
-                                0.11
-
-
-                            local WarpAngle =
+                            local TwistAngle =
                                 Strength
                                 *
                                 (
-                                    1.42
+                                    1.25
                                     +
-                                    HeightPhase
-                                    *
-                                    0.34
-                                    +
-                                    PartPhase
+                                    HeightTwist
                                 )
 
 
-                            WarpAngle +=
+                            TwistAngle +=
                                 math.sin(
                                     Elapsed
                                     *
-                                    6.5
+                                    6
                                     +
                                     Data.Seed
                                 )
                                 *
-                                0.08
+                                0.055
                                 *
                                 Strength
 
 
                             ------------------------------------------------
-                            -- 神威初期把人物向中心挤压
+                            -- 初始状态压向漩涡中心
                             ------------------------------------------------
 
                             local RadiusScale =
-                                0.34
+                                0.18
                                 +
                                 Ease
                                 *
-                                0.66
+                                0.82
 
 
                             local CurrentRadius =
@@ -5719,18 +5982,18 @@ CART3R_Module(
 
 
                             ------------------------------------------------
-                            -- 身体轮廓围绕神威中心卷曲
+                            -- 神威旋涡位置
                             ------------------------------------------------
 
-                            local CurrentAngle =
+                            local Angle =
                                 BaseAngle
                                 +
-                                WarpAngle
+                                TwistAngle
 
 
                             local X =
                                 math.cos(
-                                    CurrentAngle
+                                    Angle
                                 )
                                 *
                                 CurrentRadius
@@ -5738,60 +6001,53 @@ CART3R_Module(
 
                             local Y =
                                 math.sin(
-                                    CurrentAngle
+                                    Angle
                                 )
                                 *
                                 CurrentRadius
 
 
                             ------------------------------------------------
-                            -- 深度方向被神威拉入空间
+                            -- 向神威空间深处拉伸
                             ------------------------------------------------
 
-                            local DepthPull =
+                            local Z =
+                                Position.Z
+                                +
                                 Strength
                                 *
                                 (
-                                    1.45
+                                    1.65
                                     +
                                     math.abs(
-                                        LocalPosition.Y
+                                        Position.Y
                                     )
                                     *
-                                    0.20
+                                    0.13
                                 )
 
 
-                            local DepthWave =
+                            Z +=
                                 math.sin(
                                     Elapsed
                                     *
-                                    7.2
+                                    8
                                     +
                                     Data.Seed
                                 )
                                 *
-                                0.09
+                                0.07
                                 *
                                 Strength
 
 
-                            local Z =
-                                LocalPosition.Z
-                                +
-                                DepthPull
-                                +
-                                DepthWave
-
-
                             ------------------------------------------------
-                            -- 最重要：
-                            -- 只改变位置
-                            -- 不让人物自己跟着漩涡翻滚
+                            -- 注意这里使用 CharacterWarpCFrame
+                            -- 不是正在旋转的 VortexCenter.CFrame
                             ------------------------------------------------
 
                             Visual.CFrame =
-                                VortexCenter.CFrame
+                                CharacterWarpCFrame
                                 *
                                 CFrame.new(
                                     X,
@@ -5803,8 +6059,7 @@ CART3R_Module(
 
 
                             ------------------------------------------------
-                            -- 只做轻微纵深拉伸
-                            -- 不再把身体拉成黑色长条
+                            -- 空间拉伸
                             ------------------------------------------------
 
                             Visual.Size =
@@ -5812,21 +6067,21 @@ CART3R_Module(
                                     Data.OriginalSize.X
                                     *
                                     (
-                                        0.92
+                                        0.88
                                         +
                                         Ease
                                         *
-                                        0.08
+                                        0.12
                                     ),
 
                                     Data.OriginalSize.Y
                                     *
                                     (
-                                        0.94
+                                        0.90
                                         +
                                         Ease
                                         *
-                                        0.06
+                                        0.10
                                     ),
 
                                     Data.OriginalSize.Z
@@ -5836,14 +6091,10 @@ CART3R_Module(
                                         +
                                         Strength
                                         *
-                                        0.38
+                                        0.48
                                     )
                                 )
 
-
-                            ------------------------------------------------
-                            -- 保留人物原本颜色
-                            ------------------------------------------------
 
                             Visual.Color =
                                 Data.Source.Color
@@ -5859,15 +6110,19 @@ CART3R_Module(
                                     +
                                     Strength
                                     *
-                                    0.16,
+                                    0.18,
                                     0,
                                     1
                                 )
 
 
                             ------------------------------------------------
-                            -- 神威空间残像
+                            -- 辅助残影
                             ------------------------------------------------
+
+                            local Ghost =
+                                Data.Ghost
+
 
                             if
                                 Ghost
@@ -5876,28 +6131,26 @@ CART3R_Module(
                             then
 
                                 local GhostAngle =
-                                    CurrentAngle
+                                    Angle
                                     +
-                                    0.19
-                                    +
-                                    Strength
-                                    *
                                     0.18
+                                    *
+                                    Strength
 
 
                                 local GhostRadius =
                                     CurrentRadius
                                     *
                                     (
-                                        0.96
+                                        0.94
                                         +
                                         Strength
                                         *
-                                        0.10
+                                        0.08
                                     )
 
 
-                                local GhostX =
+                                local GX =
                                     math.cos(
                                         GhostAngle
                                     )
@@ -5905,7 +6158,7 @@ CART3R_Module(
                                     GhostRadius
 
 
-                                local GhostY =
+                                local GY =
                                     math.sin(
                                         GhostAngle
                                     )
@@ -5914,25 +6167,17 @@ CART3R_Module(
 
 
                                 Ghost.CFrame =
-                                    VortexCenter.CFrame
+                                    CharacterWarpCFrame
                                     *
                                     CFrame.new(
-                                        GhostX,
-                                        GhostY,
+                                        GX,
+                                        GY,
                                         Z
                                         +
-                                        0.18
-                                        +
-                                        Strength
-                                        *
-                                        0.28
+                                        0.25
                                     )
                                     *
                                     Data.LocalRotation
-
-
-                                Ghost.Color =
-                                    Data.Source.Color
 
 
                                 Ghost.Size =
@@ -5952,238 +6197,30 @@ CART3R_Module(
                                             +
                                             Strength
                                             *
-                                            0.75
+                                            0.85
                                         )
                                     )
 
 
                                 Ghost.Transparency =
-                                    0.84
+                                    0.90
                                     +
                                     Ease
                                     *
-                                    0.16
+                                    0.10
                             end
                         end
                     end
 
 
-                    ----------------------------------------------------
-                    -- 神威对镜头产生轻微拖动
-                    -- 但不会让人物跟着歪
-                    ----------------------------------------------------
-
-                    if
-                        Camera
-                        and
-                        Camera.CameraType
-                        ==
-                        Enum.CameraType.Scriptable
-                    then
-
-                        Camera.CFrame =
-                            Camera.CFrame
-                            *
-                            CFrame.Angles(
-                                0,
-
-                                math.sin(
-                                    Elapsed
-                                    *
-                                    4.5
-                                )
-                                *
-                                math.rad(
-                                    0.11
-                                )
-                                *
-                                Strength,
-
-                                math.sin(
-                                    Elapsed
-                                    *
-                                    6.2
-                                )
-                                *
-                                math.rad(
-                                    0.28
-                                )
-                                *
-                                Strength
-                            )
-                    end
-
-
                     CTX.RunService.RenderStepped:
                         Wait()
                 end
 
 
                 --------------------------------------------------------
-                -- 最后不要直接一帧切回正常姿势
-                -- 专门加入柔和归位阶段
-                --------------------------------------------------------
-
-                local RestoreParts =
-                    {}
-
-
-                for _,
-                    Data
-                in ipairs(
-                    KamuiVisualParts
-                ) do
-
-                    if
-                        Data.Visual
-                        and
-                        Data.Visual.Parent
-                        and
-                        Data.Source
-                        and
-                        Data.Source.Parent
-                    then
-
-                        table.insert(
-                            RestoreParts,
-                            {
-                                Data =
-                                    Data,
-
-                                StartCFrame =
-                                    Data.Visual.CFrame,
-
-                                StartSize =
-                                    Data.Visual.Size,
-
-                                StartTransparency =
-                                    Data.Visual.Transparency,
-                            }
-                        )
-                    end
-                end
-
-
-                local RestoreStart =
-                    os.clock()
-
-
-                local RestoreDuration =
-                    0.32
-
-
-                while
-                    os.clock()
-                    -
-                    RestoreStart
-                    <
-                    RestoreDuration
-                do
-
-                    local RestoreAlpha =
-                        math.clamp(
-                            (
-                                os.clock()
-                                -
-                                RestoreStart
-                            )
-                            /
-                            RestoreDuration,
-                            0,
-                            1
-                        )
-
-
-                    local Smooth =
-                        RestoreAlpha
-                        *
-                        RestoreAlpha
-                        *
-                        (
-                            3
-                            -
-                            2
-                            *
-                            RestoreAlpha
-                        )
-
-
-                    for _,
-                        RestoreData
-                    in ipairs(
-                        RestoreParts
-                    ) do
-
-                        local Data =
-                            RestoreData.Data
-
-
-                        if
-                            Data.Visual
-                            and
-                            Data.Visual.Parent
-                            and
-                            Data.Source
-                            and
-                            Data.Source.Parent
-                        then
-
-                            ------------------------------------------------
-                            -- 从当前扭曲姿势平滑回到真实人物
-                            ------------------------------------------------
-
-                            Data.Visual.CFrame =
-                                RestoreData.StartCFrame:
-                                    Lerp(
-                                        Data.Source.CFrame,
-                                        Smooth
-                                    )
-
-
-                            Data.Visual.Size =
-                                RestoreData.StartSize:
-                                    Lerp(
-                                        Data.OriginalSize,
-                                        Smooth
-                                    )
-
-
-                            Data.Visual.Transparency =
-                                RestoreData.StartTransparency
-                                +
-                                (
-                                    Data.OriginalTransparency
-                                    -
-                                    RestoreData.StartTransparency
-                                )
-                                *
-                                Smooth
-                        end
-
-
-                        if
-                            Data.Ghost
-                            and
-                            Data.Ghost.Parent
-                        then
-
-                            Data.Ghost.Transparency =
-                                0.90
-                                +
-                                Smooth
-                                *
-                                0.10
-                        end
-                    end
-
-
-                    CTX.RunService.RenderStepped:
-                        Wait()
-                end
-
-
-                --------------------------------------------------------
-                -- 视觉人物已经完全和真实人物重合
+                -- 神威结束以后
+                -- 视觉人物先贴合当前真实姿势
                 --------------------------------------------------------
 
                 for _,
@@ -6225,7 +6262,215 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 再恢复真实人物
+                -- 真实人物仍然保持隐藏
+                -- 先把真实人物姿势恢复正常
+                --------------------------------------------------------
+
+                local MotorRestoreTime =
+                    0.52
+
+
+                for Motor,
+                    Transform
+                in pairs(
+                    SavedMotors
+                ) do
+
+                    if
+                        Motor
+                        and
+                        Motor.Parent
+                    then
+
+                        CTX.TweenService:
+                            Create(
+                                Motor,
+
+                                TweenInfo.new(
+                                    MotorRestoreTime,
+                                    Enum.EasingStyle.Quint,
+                                    Enum.EasingDirection.Out
+                                ),
+
+                                {
+                                    Transform =
+                                        Transform
+                                }
+                            ):
+                            Play()
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 在 Motor 恢复期间
+                -- Visual 每帧追踪真实身体
+                --
+                -- 所以玩家会慢慢站直
+                -- 而不是下一帧瞬间站直
+                --------------------------------------------------------
+
+                local PoseRestoreStart =
+                    os.clock()
+
+
+                while
+                    os.clock()
+                    -
+                    PoseRestoreStart
+                    <
+                    MotorRestoreTime
+                do
+
+                    for _,
+                        Data
+                    in ipairs(
+                        KamuiVisualParts
+                    ) do
+
+                        if
+                            Data.Visual
+                            and
+                            Data.Visual.Parent
+                            and
+                            Data.Source
+                            and
+                            Data.Source.Parent
+                        then
+
+                            Data.Visual.CFrame =
+                                Data.Source.CFrame
+
+
+                            Data.Visual.Size =
+                                Data.OriginalSize
+
+
+                            Data.Visual.Color =
+                                Data.Source.Color
+
+
+                            Data.Visual.Material =
+                                Data.Source.Material
+                        end
+
+
+                        if
+                            Data.Ghost
+                            and
+                            Data.Ghost.Parent
+                        then
+
+                            Data.Ghost.Transparency =
+                                1
+                        end
+                    end
+
+
+                    CTX.RunService.RenderStepped:
+                        Wait()
+                end
+
+
+                --------------------------------------------------------
+                -- 最后视觉人物 → 真实人物交叉淡入
+                --------------------------------------------------------
+
+                local BlendStart =
+                    os.clock()
+
+
+                local BlendDuration =
+                    0.20
+
+
+                while
+                    os.clock()
+                    -
+                    BlendStart
+                    <
+                    BlendDuration
+                do
+
+                    local BlendAlpha =
+                        math.clamp(
+                            (
+                                os.clock()
+                                -
+                                BlendStart
+                            )
+                            /
+                            BlendDuration,
+                            0,
+                            1
+                        )
+
+
+                    for Part,
+                        OriginalTransparency
+                    in pairs(
+                        SavedParts
+                    ) do
+
+                        if
+                            Part
+                            and
+                            Part.Parent
+                        then
+
+                            Part.LocalTransparencyModifier =
+                                1
+                                +
+                                (
+                                    OriginalTransparency
+                                    -
+                                    1
+                                )
+                                *
+                                BlendAlpha
+                        end
+                    end
+
+
+                    for _,
+                        Data
+                    in ipairs(
+                        KamuiVisualParts
+                    ) do
+
+                        if
+                            Data.Visual
+                            and
+                            Data.Visual.Parent
+                            and
+                            Data.Source
+                            and
+                            Data.Source.Parent
+                        then
+
+                            Data.Visual.CFrame =
+                                Data.Source.CFrame
+
+
+                            Data.Visual.Transparency =
+                                math.clamp(
+                                    Data.OriginalTransparency
+                                    +
+                                    BlendAlpha,
+                                    0,
+                                    1
+                                )
+                        end
+                    end
+
+
+                    CTX.RunService.RenderStepped:
+                        Wait()
+                end
+
+
+                --------------------------------------------------------
+                -- 确保真实人物恢复
                 --------------------------------------------------------
 
                 for Part,
@@ -6247,14 +6492,8 @@ CART3R_Module(
 
 
                 --------------------------------------------------------
-                -- 两者重叠一小会儿再清理
-                -- 看不到突然切换
+                -- 删除视觉人物
                 --------------------------------------------------------
-
-                task.wait(
-                    0.06
-                )
-
 
                 for _,
                     Data
@@ -6317,86 +6556,6 @@ CART3R_Module(
                             Play()
                     end
                 end
-
-
-                --------------------------------------------------------
-                -- 抬头 / 身体站直
-                --------------------------------------------------------
-
-                local function RestoreMotor(
-                    Motor,
-                    Duration
-                )
-
-                    if
-                        Motor
-                        and
-                        Motor.Parent
-                        and
-                        SavedMotors[
-                            Motor
-                        ]
-                    then
-
-                        CTX.TweenService:
-                            Create(
-                                Motor,
-
-                                TweenInfo.new(
-                                    Duration,
-                                    Enum.EasingStyle.Quint,
-                                    Enum.EasingDirection.Out
-                                ),
-
-                                {
-                                    Transform =
-                                        SavedMotors[
-                                            Motor
-                                        ]
-                                }
-                            ):
-                            Play()
-                    end
-                end
-
-
-                RestoreMotor(
-                    RootJoint,
-                    0.48
-                )
-
-
-                RestoreMotor(
-                    Waist,
-                    0.48
-                )
-
-
-                RestoreMotor(
-                    RightShoulder,
-                    0.52
-                )
-
-
-                RestoreMotor(
-                    LeftShoulder,
-                    0.52
-                )
-
-
-                --------------------------------------------------------
-                -- 头稍晚抬起
-                --------------------------------------------------------
-
-                task.wait(
-                    0.16
-                )
-
-
-                RestoreMotor(
-                    Neck,
-                    0.34
-                )
 
 
                 --------------------------------------------------------
