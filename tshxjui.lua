@@ -23701,71 +23701,175 @@ task.defer(
             {}
 
 --------------------------------------------------------
--- 天幕 FOIL 3D 空间文字
+-- CART3R x FOIL 完整 3D 空间歌词
 --------------------------------------------------------
 
+local FoilTextService =
+    game:GetService("TextService")
+
 CTX.Foil3D = {
+    Enabled = false,
 
-    Enabled =
-        false,
+    Follow = true,
+    Flow = true,
 
-    Follow =
-        true,
+    Style = 1,
+    Palette = 1,
+    SizeIndex = 2,
 
-    Flow =
-        true,
+    Styles = {
+        "MiSide",
+        "FOIL",
+        "Kinetic",
+        "Minimal",
+    },
 
-    Size =
-        1,
+    SizeLevels = {
+        0.8,
+        1.0,
+        1.25,
+        1.5,
+    },
 
-    Palette =
-        1,
+    SizeNames = {
+        "80%",
+        "100%",
+        "125%",
+        "150%",
+    },
 
-    LastIndex =
-        0,
+    Palettes = {
+        {
+            Name = "极光青",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(0,235,255),
+        },
 
-    Active =
-        {},
+        {
+            Name = "电光紫",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(220,90,255),
+        },
+
+        {
+            Name = "警示黄",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(255,238,0),
+        },
+
+        {
+            Name = "荧光绿",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(0,255,160),
+        },
+
+        {
+            Name = "烈焰红",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(255,85,105),
+        },
+
+        {
+            Name = "纯白",
+            Main = Color3.fromRGB(255,255,255),
+            Accent = Color3.fromRGB(235,250,255),
+        },
+    },
+
+    Active = {},
+    LastIndex = 0,
+
+    PixelsPerStud = 100,
 }
 
-CTX.Foil3DColors = {
+CTX.FoilIsFirstPerson =
+    function()
 
-    Color3.fromRGB(
-        0,
-        235,
-        255
-    ),
+        local Camera =
+            workspace.CurrentCamera
 
-    Color3.fromRGB(
-        220,
-        90,
-        255
-    ),
+        if not Camera then
+            return false
+        end
 
-    Color3.fromRGB(
-        255,
-        238,
-        0
-    ),
+        if
+            CTX.LocalPlayer.CameraMode
+            ==
+            Enum.CameraMode.LockFirstPerson
+        then
+            return true
+        end
 
-    Color3.fromRGB(
-        0,
-        255,
-        160
-    ),
+        local Character =
+            CTX.LocalPlayer.Character
 
-    Color3.fromRGB(
-        255,
-        85,
-        105
-    ),
+        local Head =
+            Character
+            and
+            Character:
+                FindFirstChild("Head")
 
-    Color3.fromRGB(
-        255,
-        255,
-        255
-    ),
-}
+        if not Head then
+            return false
+        end
+
+        return
+            (
+                Camera.CFrame.Position
+                -
+                Head.Position
+            ).Magnitude
+            <
+            1.35
+    end
+
+
+CTX.FoilSplitCharacters =
+    function(Text)
+
+        local Result = {}
+
+        local Success =
+            pcall(
+                function()
+
+                    for _,
+                        Codepoint
+                    in utf8.codes(Text)
+                    do
+
+                        Result[
+                            #Result + 1
+                        ] =
+                            utf8.char(Codepoint)
+                    end
+                end
+            )
+
+        if
+            not Success
+            or
+            #Result == 0
+        then
+
+            Result = {}
+
+            for Index = 1, #Text do
+
+                Result[
+                    #Result + 1
+                ] =
+                    Text:
+                        sub(
+                            Index,
+                            Index
+                        )
+            end
+        end
+
+        return Result
+    end
+
 
 CTX.ClearFoil3D =
     function()
@@ -23774,32 +23878,485 @@ CTX.ClearFoil3D =
             Entry
         in ipairs(
             CTX.Foil3D.Active
-        ) do
+        )
+        do
 
             if Entry.Part then
-
                 pcall(
                     function()
-
                         Entry.Part:
                             Destroy()
                     end
                 )
             end
+
+            for _,
+                Glyph
+            in ipairs(
+                Entry.FallingGlyphs
+                or
+                {}
+            )
+            do
+
+                if Glyph.Part then
+                    pcall(
+                        function()
+                            Glyph.Part:
+                                Destroy()
+                        end
+                    )
+                end
+            end
         end
 
-        CTX.Foil3D.Active =
-            {}
-
-        CTX.Foil3D.LastIndex =
-            0
+        CTX.Foil3D.Active = {}
+        CTX.Foil3D.LastIndex = 0
     end
+
+
+CTX.ResizeFoil3D =
+    function(OldSize, NewSize)
+
+        local Ratio =
+            NewSize
+            /
+            math.max(
+                OldSize,
+                0.01
+            )
+
+        if
+            math.abs(
+                Ratio - 1
+            )
+            <
+            0.001
+        then
+            return
+        end
+
+        for _,
+            Entry
+        in ipairs(
+            CTX.Foil3D.Active
+        )
+        do
+
+            if
+                not Entry.Falling
+                and
+                Entry.Part
+                and
+                Entry.Part.Parent
+                and
+                Entry.Surface
+            then
+
+                Entry.Part.Size =
+                    Entry.Part.Size
+                    *
+                    Ratio
+
+                Entry.Scale =
+                    (
+                        Entry.Scale
+                        or
+                        1
+                    )
+                    *
+                    Ratio
+
+                Entry.Surface.PixelsPerStud =
+                    CTX.Foil3D.PixelsPerStud
+                    /
+                    Entry.Scale
+            end
+        end
+    end
+
+
+CTX.FoilSpawnFallingGlyphs =
+    function(Entry, Now)
+
+        if
+            not Entry.Part
+            or
+            not Entry.Part.Parent
+        then
+            return
+        end
+
+        local SourcePart =
+            Entry.Part
+
+        local SourceCF =
+            SourcePart.CFrame
+
+        local RayParams =
+            RaycastParams.new()
+
+        RayParams.FilterType =
+            Enum.RaycastFilterType.Exclude
+
+        local Character =
+            CTX.LocalPlayer.Character
+
+        RayParams.FilterDescendantsInstances =
+            Character
+            and
+            {
+                SourcePart,
+                Character,
+            }
+            or
+            {
+                SourcePart,
+            }
+
+        local Scale =
+            Entry.Scale
+            or
+            1
+
+        local PPS =
+            CTX.Foil3D.PixelsPerStud
+            /
+            Scale
+
+        for Index,
+            Glyph
+        in ipairs(
+            Entry.Characters
+        )
+        do
+
+            local OldLabel =
+                Glyph.Label
+
+            local Width =
+                math.max(
+                    Glyph.Width
+                    or
+                    Entry.BaseHeight * 0.5,
+
+                    18
+                )
+
+            local Height =
+                Glyph.Height
+                or
+                Entry.BaseHeight
+
+            local XOffset =
+                (
+                    Glyph.X
+                    +
+                    Width / 2
+                    -
+                    Entry.TotalWidth / 2
+                )
+                /
+                PPS
+
+            local YOffset =
+                (
+                    (
+                        Glyph.Y
+                        or
+                        0
+                    )
+                    +
+                    Height / 2
+                    -
+                    Entry.BaseHeight / 2
+                )
+                /
+                PPS
+
+            local StartCF =
+                SourceCF
+                *
+                CFrame.new(
+                    XOffset,
+                    YOffset,
+                    0
+                )
+
+            local StartPos =
+                StartCF.Position
+
+            local Piece =
+                Instance.new("Part")
+
+            Piece.Name =
+                "CART3R_FOIL_FALL"
+
+            Piece.Size =
+                Vector3.new(
+                    math.max(
+                        Width / PPS,
+                        0.02
+                    ),
+
+                    math.max(
+                        Height / PPS,
+                        0.02
+                    ),
+
+                    0.035
+                )
+
+            Piece.Anchored = true
+            Piece.CanCollide = false
+            Piece.CanTouch = false
+            Piece.CanQuery = false
+            Piece.CastShadow = false
+            Piece.Transparency = 1
+            Piece.CFrame = StartCF
+            Piece.Parent = workspace
+
+            local Face =
+                Instance.new("SurfaceGui")
+
+            Face.Adornee = Piece
+            Face.Face =
+                Enum.NormalId.Front
+
+            Face.SizingMode =
+                Enum.SurfaceGuiSizingMode.PixelsPerStud
+
+            Face.PixelsPerStud = PPS
+            Face.AlwaysOnTop = true
+            Face.ZOffset = 1000
+            Face.LightInfluence = 0
+            Face.Parent = Piece
+
+            local Label =
+                Instance.new("TextLabel")
+
+            Label.Size =
+                UDim2.fromScale(
+                    1,
+                    1
+                )
+
+            Label.BackgroundTransparency = 1
+
+            Label.Text =
+                OldLabel.Text
+
+            Label.Font =
+                OldLabel.Font
+
+            Label.TextSize =
+                OldLabel.TextSize
+
+            Label.TextColor3 =
+                OldLabel.TextColor3
+
+            Label.TextStrokeColor3 =
+                OldLabel.TextStrokeColor3
+
+            Label.TextStrokeTransparency =
+                0.04
+
+            Label.TextXAlignment =
+                Enum.TextXAlignment.Center
+
+            Label.TextYAlignment =
+                Enum.TextYAlignment.Center
+
+            Label.Parent = Face
+
+            local OldGradient =
+                OldLabel:
+                    FindFirstChildOfClass(
+                        "UIGradient"
+                    )
+
+            if OldGradient then
+                OldGradient:
+                    Clone().
+                    Parent =
+                    Label
+            end
+
+            local Hit =
+                workspace:
+                    Raycast(
+                        StartPos
+                        +
+                        Vector3.new(
+                            0,
+                            0.3,
+                            0
+                        ),
+
+                        Vector3.new(
+                            0,
+                            -1000,
+                            0
+                        ),
+
+                        RayParams
+                    )
+
+            local FloorY =
+                Hit
+                and
+                (
+                    Hit.Position.Y
+                    +
+                    Piece.Size.Z / 2
+                    +
+                    0.012
+                )
+                or
+                (
+                    StartPos.Y
+                    -
+                    7
+                )
+
+            local Right =
+                Vector3.new(
+                    SourceCF.RightVector.X,
+                    0,
+                    SourceCF.RightVector.Z
+                )
+
+            Right =
+                Right.Magnitude
+                <
+                0.001
+                and
+                Vector3.xAxis
+                or
+                Right.Unit
+
+            local Camera =
+                workspace.CurrentCamera
+
+            local Depth =
+                Camera
+                and
+                Camera.CFrame.LookVector
+                or
+                SourceCF.LookVector
+
+            Depth =
+                Vector3.new(
+                    -Depth.X,
+                    0,
+                    -Depth.Z
+                )
+
+            Depth =
+                Depth
+                -
+                Right
+                *
+                Depth:
+                    Dot(Right)
+
+            Depth =
+                Depth.Magnitude
+                <
+                0.001
+                and
+                Vector3.new(
+                    -Right.Z,
+                    0,
+                    Right.X
+                )
+                or
+                Depth.Unit
+
+            local GroundOffset =
+                Right
+                *
+                XOffset
+                +
+                Depth
+                *
+                YOffset
+
+            local TargetPos =
+                Vector3.new(
+                    SourcePart.Position.X
+                    +
+                    GroundOffset.X,
+
+                    FloorY,
+
+                    SourcePart.Position.Z
+                    +
+                    GroundOffset.Z
+                )
+
+            local TargetCF =
+                CFrame.fromMatrix(
+                    TargetPos,
+                    Right,
+                    Depth,
+                    -Vector3.yAxis
+                )
+
+            Entry.FallingGlyphs[
+                #Entry.FallingGlyphs
+                + 1
+            ] = {
+                Part = Piece,
+                Label = Label,
+
+                StartCF = StartCF,
+                TargetCF = TargetCF,
+
+                StartAt =
+                    Now
+                    +
+                    (
+                        Index - 1
+                    )
+                    *
+                    0.035,
+
+                FallTime =
+                    math.random(
+                        65,
+                        95
+                    )
+                    /
+                    100,
+
+                HoldTime =
+                    math.random(
+                        10,
+                        30
+                    )
+                    /
+                    10,
+
+                FadeTime = 0.55,
+            }
+        end
+
+        SourcePart:
+            Destroy()
+
+        Entry.Part = nil
+        Entry.Falling = true
+    end
+
 
 CTX.SpawnFoil3D =
     function(Text, Translation)
 
         if
             not CTX.Foil3D.Enabled
+            or
+            not CTX.FoilIsFirstPerson()
         then
             return
         end
@@ -23823,15 +24380,13 @@ CTX.SpawnFoil3D =
             return
         end
 
-        local Player =
-            CTX.Players.LocalPlayer
+        local Camera =
+            workspace.CurrentCamera
 
         local Character =
-            Player
-            and
-            Player.Character
+            CTX.LocalPlayer.Character
 
-        local Root =
+        local Anchor =
             Character
             and
             (
@@ -23846,20 +24401,232 @@ CTX.SpawnFoil3D =
                     )
             )
 
-        if not Root then
+        if
+            not Camera
+            or
+            not Anchor
+        then
             return
         end
 
-        local Camera =
-            workspace.CurrentCamera
+        local Palette =
+            CTX.Foil3D.Palettes[
+                CTX.Foil3D.Palette
+            ]
+            or
+            CTX.Foil3D.Palettes[1]
 
-        if not Camera then
-            return
+        local Style =
+            CTX.Foil3D.Style
+            or
+            1
+
+        local SizeMul =
+            CTX.Foil3D.SizeLevels[
+                CTX.Foil3D.SizeIndex
+            ]
+            or
+            1
+
+        local Font =
+            Style == 2
+            and
+            Enum.Font.GothamBlack
+            or
+            Enum.Font.GothamBold
+
+        local FontSize =
+            math.floor(
+                (
+                    Style == 2
+                    and
+                    48
+                    or
+                    (
+                        Style == 4
+                        and
+                        38
+                        or
+                        43
+                    )
+                )
+                *
+                SizeMul
+            )
+
+        local TranslationSize =
+            math.max(
+                14,
+                math.floor(
+                    FontSize
+                    *
+                    0.52
+                )
+            )
+
+        local HasTranslation =
+            type(Translation)
+            ==
+            "string"
+            and
+            Translation:
+                gsub(
+                    "%s+",
+                    ""
+                )
+            ~=
+            ""
+
+        local Characters =
+            CTX.FoilSplitCharacters(
+                Text
+            )
+
+        local Widths = {}
+        local TotalWidth = 0
+
+        local Spacing =
+            Style == 2
+            and
+            1
+            or
+            0
+
+        for Index,
+            Character
+        in ipairs(Characters)
+        do
+
+            local Measured =
+                Vector2.new(
+                    FontSize * 0.9,
+                    FontSize
+                )
+
+            pcall(
+                function()
+
+                    Measured =
+                        FoilTextService:
+                            GetTextSize(
+                                Character,
+                                FontSize,
+                                Font,
+                                Vector2.new(
+                                    500,
+                                    FontSize + 8
+                                )
+                            )
+                end
+            )
+
+            local Width =
+                math.max(
+                    FontSize * 0.48,
+                    Measured.X + 5
+                )
+
+            Widths[Index] =
+                Width
+
+            TotalWidth +=
+                Width
+                +
+                (
+                    Index
+                    <
+                    #Characters
+                    and
+                    Spacing
+                    or
+                    0
+                )
         end
 
-        ------------------------------------------------
-        -- 随机左右散布
-        ------------------------------------------------
+        local OriginalHeight =
+            FontSize + 8
+
+        local TranslationY =
+            OriginalHeight
+            +
+            math.floor(
+                10
+                *
+                SizeMul
+            )
+
+        local TranslationHeight =
+            math.max(
+                22,
+                math.floor(
+                    34
+                    *
+                    SizeMul
+                )
+            )
+
+        local TranslationWidth = 0
+
+        if HasTranslation then
+
+            pcall(
+                function()
+
+                    TranslationWidth =
+                        FoilTextService:
+                            GetTextSize(
+                                Translation,
+                                TranslationSize,
+                                Enum.Font.GothamMedium,
+                                Vector2.new(
+                                    2000,
+                                    TranslationSize + 8
+                                )
+                            ).X
+                end
+            )
+
+            TranslationWidth =
+                math.max(
+                    TranslationSize * 2,
+                    TranslationWidth + 12
+                )
+        end
+
+        local CanvasWidth =
+            math.max(
+                TotalWidth,
+                TranslationWidth
+            )
+
+        local BaseHeight =
+            HasTranslation
+            and
+            (
+                TranslationY
+                +
+                TranslationHeight
+                +
+                8
+            )
+            or
+            math.floor(
+                88
+                *
+                SizeMul
+            )
+
+        local Distance =
+            math.max(
+                4.5,
+                (
+                    CTX.Music3DLyrics.Distance
+                    or
+                    10
+                )
+                *
+                0.62
+            )
 
         local Side =
             math.random(
@@ -23873,57 +24640,42 @@ CTX.SpawnFoil3D =
             or
             1
 
-        local Distance =
+        local X =
+            Side
+            *
             (
-                CTX.Music3DLyrics.Distance
-                or
-                10
+                0.38
+                +
+                math.random()
+                *
+                0.30
             )
             *
-            0.7
+            Distance
+            *
+            0.72
 
-        local LocalOffset =
-            Vector3.new(
-
-                Side
-                *
-                (
-                    2.8
-                    +
-                    math.random()
-                    *
-                    2
-                ),
-
-                1.5
-                +
-                (
-                    math.random(
-                        -100,
-                        100
-                    )
-                    /
-                    100
-                ),
-
-                -Distance
-            )
-
-        local TargetPosition =
+        local Y =
             (
-                Root.CFrame
-                *
-                CFrame.new(
-                    LocalOffset
+                math.random(
+                    -28,
+                    38
                 )
-            ).Position
+                /
+                100
+            )
+            *
+            Distance
+            *
+            0.52
 
-        ------------------------------------------------
-        -- 墙体检测
-        ------------------------------------------------
+        local Z =
+            -Distance
+            *
+            0.62
 
-        local Origin =
-            Root.Position
+        local Center =
+            Anchor.Position
             +
             Vector3.new(
                 0,
@@ -23931,131 +24683,133 @@ CTX.SpawnFoil3D =
                 0
             )
 
-        local Params =
+        local Position =
+            (
+                Anchor.CFrame
+                *
+                CFrame.new(
+                    X,
+                    Y + 1.5,
+                    Z
+                )
+            ).Position
+
+        local RayParams =
             RaycastParams.new()
 
-        Params.FilterType =
+        RayParams.FilterType =
             Enum.RaycastFilterType.Exclude
 
-        Params.FilterDescendantsInstances =
+        RayParams.FilterDescendantsInstances =
             Character
             and
             {
-                Character
+                Character,
             }
             or
             {}
 
-        local Direction =
-            TargetPosition
+        local Sight =
+            Position
             -
-            Origin
+            Center
 
-        local Hit =
+        local Obstruction =
             workspace:
                 Raycast(
-                    Origin,
-                    Direction,
-                    Params
+                    Center,
+                    Sight,
+                    RayParams
                 )
 
-        if Hit then
+        if Obstruction then
 
-            TargetPosition =
-                Origin
+            Position =
+                Center
                 +
-                Direction.Unit
+                Sight.Unit
                 *
                 math.max(
                     (
-                        Hit.Position
+                        Obstruction.Position
                         -
-                        Origin
+                        Center
                     ).Magnitude
                     -
-                    0.6,
+                    0.45,
 
-                    1.5
+                    1.25
                 )
         end
 
-        ------------------------------------------------
-        -- 世界 Part
-        ------------------------------------------------
-
         local Part =
-            Instance.new(
-                "Part"
-            )
+            Instance.new("Part")
 
         Part.Name =
-            "CART3R_FOIL_TEXT"
-
-        Part.Anchored =
-            true
-
-        Part.CanCollide =
-            false
-
-        Part.CanTouch =
-            false
-
-        Part.CanQuery =
-            false
-
-        Part.Transparency =
-            1
+            "CART3R_FOIL_WorldSubtitle"
 
         Part.Size =
             Vector3.new(
-                8,
-                2.2,
-                0.05
+                math.max(
+                    CanvasWidth
+                    /
+                    CTX.Foil3D.PixelsPerStud,
+
+                    0.05
+                ),
+
+                math.max(
+                    BaseHeight
+                    /
+                    CTX.Foil3D.PixelsPerStud,
+
+                    0.05
+                ),
+
+                0.04
             )
+
+        Part.Anchored = true
+        Part.CanCollide = false
+        Part.CanTouch = false
+        Part.CanQuery = false
+        Part.CastShadow = false
+        Part.Transparency = 1
 
         Part.CFrame =
             CFrame.lookAt(
-                TargetPosition,
-                Camera.CFrame.Position
+                Position,
+                Center
             )
 
-        Part.Parent =
-            workspace
+        local LocalCF =
+            Anchor.CFrame:
+                ToObjectSpace(
+                    Part.CFrame
+                )
 
-        ------------------------------------------------
-        -- Surface GUI
-        ------------------------------------------------
+        Part.Parent = workspace
 
-        local GUI =
-            Instance.new(
-                "SurfaceGui"
-            )
+        local Surface =
+            Instance.new("SurfaceGui")
 
-        GUI.Adornee =
-            Part
-
-        GUI.Face =
+        Surface.Adornee = Part
+        Surface.Face =
             Enum.NormalId.Front
 
-        GUI.AlwaysOnTop =
-            true
-
-        GUI.LightInfluence =
-            0
-
-        GUI.PixelsPerStud =
-            100
-
-        GUI.SizingMode =
+        Surface.SizingMode =
             Enum.SurfaceGuiSizingMode.PixelsPerStud
 
-        GUI.Parent =
-            Part
+        Surface.PixelsPerStud =
+            CTX.Foil3D.PixelsPerStud
+
+        Surface.AlwaysOnTop = true
+        Surface.ZOffset = 1000
+        Surface.LightInfluence = 0
+        Surface.Parent = Part
 
         local Container =
-            Instance.new(
-                "Frame"
-            )
+            Instance.new("Frame")
 
         Container.Size =
             UDim2.fromScale(
@@ -24063,349 +24817,866 @@ CTX.SpawnFoil3D =
                 1
             )
 
-        Container.BackgroundTransparency =
-            1
+        Container.BackgroundTransparency = 1
+        Container.Parent = Surface
 
-        Container.Parent =
-            GUI
+        local Glyphs = {}
 
-        ------------------------------------------------
-        -- 主歌词
-        ------------------------------------------------
-
-        local Label =
-            Instance.new(
-                "TextLabel"
+        local CursorX =
+            (
+                CanvasWidth
+                -
+                TotalWidth
             )
+            /
+            2
 
-        Label.AnchorPoint =
-            Vector2.new(
-                0.5,
-                0.5
-            )
-
-        Label.Position =
-            UDim2.fromScale(
-                0.5,
-                0.42
-            )
-
-        Label.Size =
-            UDim2.new(
-                1,
-                -20,
-                0.58,
-                0
-            )
-
-        Label.BackgroundTransparency =
-            1
-
-        Label.Text =
-            Text
-
-        Label.TextWrapped =
-            true
-
-        Label.TextScaled =
-            true
-
-        Label.Font =
-            Enum.Font.GothamBold
-
-        Label.TextColor3 =
-            Color3.new(
-                1,
-                1,
-                1
-            )
-
-        Label.TextStrokeColor3 =
-            Color3.fromRGB(
-                0,
-                0,
-                0
-            )
-
-        Label.TextStrokeTransparency =
-            0.08
-
-        Label.TextTransparency =
-            1
-
-        Label.Parent =
-            Container
-
-        ------------------------------------------------
-        -- 彩色流光
-        ------------------------------------------------
-
-        local Gradient =
-            Instance.new(
-                "UIGradient"
-            )
-
-        local Accent =
-            CTX.Foil3DColors[
-                CTX.Foil3D.Palette
-            ]
-            or
-            CTX.Foil3DColors[1]
-
-        Gradient.Color =
-            ColorSequence.new({
-
-                ColorSequenceKeypoint.new(
-                    0,
-                    Accent
-                ),
-
-                ColorSequenceKeypoint.new(
-                    0.5,
-                    Color3.new(
-                        1,
-                        1,
-                        1
-                    )
-                ),
-
-                ColorSequenceKeypoint.new(
-                    1,
-                    Accent
-                ),
-            })
-
-        Gradient.Parent =
-            Label
-
-        ------------------------------------------------
-        -- 翻译
-        ------------------------------------------------
-
-        local TranslationLabel
-
-        if
-            Translation
+        local Stagger =
+            Style == 2
             and
-            tostring(
-                Translation
-            )
-            ~=
-            ""
-        then
+            0.032
+            or
+            0.042
 
-            TranslationLabel =
-                Instance.new(
-                    "TextLabel"
-                )
+        for Index,
+            Character
+        in ipairs(Characters)
+        do
 
-            TranslationLabel.Position =
-                UDim2.fromScale(
-                    0,
-                    0.7
-                )
+            local Width =
+                Widths[Index]
 
-            TranslationLabel.Size =
-                UDim2.new(
-                    1,
-                    0,
-                    0.24,
+            local Label =
+                Instance.new("TextLabel")
+
+            Label.Position =
+                UDim2.fromOffset(
+                    CursorX,
+                    HasTranslation
+                    and
+                    3
+                    or
                     0
                 )
 
-            TranslationLabel.BackgroundTransparency =
-                1
-
-            TranslationLabel.Text =
-                tostring(
-                    Translation
+            Label.Size =
+                UDim2.fromOffset(
+                    Width,
+                    FontSize + 8
                 )
 
-            TranslationLabel.TextScaled =
-                true
+            Label.BackgroundTransparency = 1
 
-            TranslationLabel.Font =
+            Label.Text =
+                Character
+
+            Label.TextSize =
+                FontSize
+
+            Label.Font =
+                Font
+
+            Label.TextColor3 =
+                Palette.Main
+
+            Label.TextStrokeColor3 =
+                Color3.fromRGB(
+                    3,
+                    5,
+                    12
+                )
+
+            Label.TextStrokeTransparency =
+                0.06
+
+            Label.TextTransparency = 1
+
+            Label.TextXAlignment =
+                Enum.TextXAlignment.Center
+
+            Label.TextYAlignment =
+                Enum.TextYAlignment.Center
+
+            Label.ZIndex = 2
+            Label.Parent = Container
+
+            local Gradient =
+                Instance.new("UIGradient")
+
+            Gradient.Color =
+                ColorSequence.new({
+                    ColorSequenceKeypoint.new(
+                        0,
+                        Color3.fromRGB(
+                            225,
+                            228,
+                            238
+                        )
+                    ),
+
+                    ColorSequenceKeypoint.new(
+                        0.5,
+                        Color3.new(
+                            1,
+                            1,
+                            1
+                        )
+                    ),
+
+                    ColorSequenceKeypoint.new(
+                        1,
+                        Color3.fromRGB(
+                            225,
+                            228,
+                            238
+                        )
+                    ),
+                })
+
+            Gradient.Rotation =
+                Style == 2
+                and
+                0
+                or
+                18
+
+            Gradient.Parent =
+                Label
+
+            Glyphs[
+                #Glyphs + 1
+            ] = {
+                Label = Label,
+
+                X = CursorX,
+
+                Y =
+                    HasTranslation
+                    and
+                    3
+                    or
+                    0,
+
+                Width = Width,
+                Height = FontSize + 8,
+
+                Delay =
+                    (
+                        Index - 1
+                    )
+                    *
+                    Stagger,
+
+                Phase =
+                    Index
+                    *
+                    0.37,
+
+                Gradient =
+                    Gradient,
+            }
+
+            CursorX +=
+                Width
+                +
+                Spacing
+        end
+
+        if HasTranslation then
+
+            local Label =
+                Instance.new("TextLabel")
+
+            Label.Position =
+                UDim2.fromOffset(
+                    0,
+                    TranslationY
+                )
+
+            Label.Size =
+                UDim2.fromOffset(
+                    CanvasWidth,
+                    TranslationHeight
+                )
+
+            Label.BackgroundTransparency = 1
+
+            Label.Text =
+                Translation
+
+            Label.TextSize =
+                TranslationSize
+
+            Label.Font =
                 Enum.Font.GothamMedium
 
-            TranslationLabel.TextColor3 =
+            Label.TextColor3 =
                 Color3.fromRGB(
-                    210,
-                    215,
-                    230
+                    205,
+                    211,
+                    224
                 )
 
-            TranslationLabel.TextStrokeTransparency =
-                0.3
+            Label.TextStrokeColor3 =
+                Color3.fromRGB(
+                    3,
+                    5,
+                    12
+                )
 
-            TranslationLabel.TextTransparency =
-                1
+            Label.TextStrokeTransparency =
+                0.22
 
-            TranslationLabel.Parent =
+            Label.TextTransparency = 1
+
+            Label.TextXAlignment =
+                Enum.TextXAlignment.Center
+
+            Label.TextYAlignment =
+                Enum.TextYAlignment.Center
+
+            Label.Parent =
                 Container
+
+            Glyphs[
+                #Glyphs + 1
+            ] = {
+                Label = Label,
+
+                X = 0,
+                Y = TranslationY,
+
+                Width =
+                    CanvasWidth,
+
+                Height =
+                    TranslationHeight,
+
+                Delay = 0.08,
+
+                Phase =
+                    #Glyphs
+                    *
+                    0.37
+                    +
+                    1,
+            }
         end
-
-        ------------------------------------------------
-        -- 出场动画
-        ------------------------------------------------
-
-        Label.Position =
-            UDim2.fromScale(
-                0.5,
-                0.1
-            )
-
-        CTX.TweenService:
-            Create(
-
-                Label,
-
-                TweenInfo.new(
-                    0.42,
-                    Enum.EasingStyle.Back,
-                    Enum.EasingDirection.Out
-                ),
-
-                {
-                    Position =
-                        UDim2.fromScale(
-                            0.5,
-                            0.42
-                        ),
-
-                    TextTransparency =
-                        0,
-                }
-            ):
-            Play()
-
-        if TranslationLabel then
-
-            CTX.TweenService:
-                Create(
-
-                    TranslationLabel,
-
-                    TweenInfo.new(
-                        0.45,
-                        Enum.EasingStyle.Quint,
-                        Enum.EasingDirection.Out
-                    ),
-
-                    {
-                        TextTransparency =
-                            0,
-                    }
-                ):
-                Play()
-        end
-
-        local Entry = {
-
-            Part =
-                Part,
-
-            Label =
-                Label,
-
-            Translation =
-                TranslationLabel,
-
-            Gradient =
-                Gradient,
-
-            Root =
-                Root,
-
-            LocalCF =
-                Root.CFrame:
-                    ToObjectSpace(
-                        Part.CFrame
-                    ),
-
-            Born =
-                os.clock(),
-        }
 
         CTX.Foil3D.Active[
             #CTX.Foil3D.Active + 1
-        ] =
-            Entry
+        ] = {
+            Part = Part,
+            Surface = Surface,
+            Container = Container,
 
-        ------------------------------------------------
-        -- 自动消失
-        ------------------------------------------------
+            Characters = Glyphs,
 
-        task.delay(
-            3.6,
+            Born = os.clock(),
 
-            function()
+            AppearDuration =
+                0.27,
+
+            FadeStart =
+                (
+                    #Glyphs - 1
+                )
+                *
+                Stagger
+                +
+                0.27
+                +
+                math.random(
+                    55,
+                    90
+                )
+                /
+                10,
+
+            Style = Style,
+            Palette = Palette,
+
+            BaseHeight =
+                BaseHeight,
+
+            TotalWidth =
+                CanvasWidth,
+
+            Scale = 1,
+
+            AnchorPart =
+                Anchor,
+
+            LocalCF =
+                LocalCF,
+
+            Falling =
+                false,
+
+            FallingGlyphs =
+                {},
+        }
+    end
+
+
+CTX.UpdateFoil3D =
+    function()
+
+        if
+            not CTX.Foil3D.Enabled
+        then
+            return
+        end
+
+        local Sound =
+            CTX.MusicSound
+
+        local Lyrics =
+            CTX.Music3DLyrics
+            and
+            CTX.Music3DLyrics.Lyrics
+
+        if
+            Sound
+            and
+            type(Lyrics)
+            ==
+            "table"
+            and
+            CTX.Music3DLyrics.Loaded
+        then
+
+            local Index =
+                CTX.FindActiveLyricLine(
+                    Lyrics,
+                    tonumber(
+                        Sound.TimePosition
+                    )
+                    or
+                    0
+                )
+
+            if
+                Index
+                and
+                Index > 0
+                and
+                Index
+                ~=
+                CTX.Foil3D.LastIndex
+                and
+                CTX.FoilIsFirstPerson()
+            then
+
+                local Line =
+                    Lyrics[Index]
 
                 if
-                    not Part
-                    or
-                    not Part.Parent
-                then
-                    return
-                end
-
-                CTX.TweenService:
-                    Create(
-
-                        Label,
-
-                        TweenInfo.new(
-                            0.5
-                        ),
-
-                        {
-                            TextTransparency =
-                                1,
-
-                            TextStrokeTransparency =
-                                1,
-                        }
+                    Line
+                    and
+                    tostring(
+                        Line.text
+                        or
+                        ""
                     ):
-                    Play()
+                        gsub(
+                            "%s+",
+                            ""
+                        )
+                    ~=
+                    ""
+                then
 
-                if TranslationLabel then
-
-                    CTX.TweenService:
-                        Create(
-
-                            TranslationLabel,
-
-                            TweenInfo.new(
-                                0.5
-                            ),
-
-                            {
-                                TextTransparency =
-                                    1,
-                            }
-                        ):
-                        Play()
+                    CTX.SpawnFoil3D(
+                        Line.text,
+                        Line.translation
+                    )
                 end
 
-                task.delay(
-                    0.55,
+                CTX.Foil3D.LastIndex =
+                    Index
+            end
+        end
 
-                    function()
+        local Now =
+            os.clock()
 
-                        if Part then
+        for Index =
+            #CTX.Foil3D.Active,
+            1,
+            -1
+        do
 
-                            pcall(
-                                function()
+            local Entry =
+                CTX.Foil3D.Active[
+                    Index
+                ]
 
-                                    Part:
-                                        Destroy()
-                                end
+            local Age =
+                Now
+                -
+                Entry.Born
+
+            if
+                not Entry.Falling
+            then
+
+                if
+                    CTX.Foil3D.Follow
+                    and
+                    Entry.Part
+                    and
+                    Entry.AnchorPart
+                    and
+                    Entry.AnchorPart.Parent
+                    and
+                    Entry.LocalCF
+                then
+
+                    Entry.Part.CFrame =
+                        Entry.AnchorPart.CFrame
+                        *
+                        Entry.LocalCF
+                end
+
+                if
+                    CTX.Foil3D.Flow
+                then
+
+                    local Span =
+                        math.max(
+                            Entry.TotalWidth
+                            or
+                            1,
+                            1
+                        )
+
+                    local HueFlow =
+                        (
+                            Now
+                            *
+                            0.34
+                        )
+                        %
+                        1
+
+                    local Band =
+                        (
+                            (
+                                Now
+                                *
+                                0.9
                             )
+                            %
+                            1.5
+                        )
+                        -
+                        0.25
+
+                    for _,
+                        Glyph
+                    in ipairs(
+                        Entry.Characters
+                    )
+                    do
+
+                        if Glyph.Gradient then
+
+                            local Norm =
+                                math.clamp(
+                                    (
+                                        Glyph.X
+                                        +
+                                        Glyph.Width
+                                        *
+                                        0.5
+                                    )
+                                    /
+                                    Span,
+
+                                    0,
+                                    1
+                                )
+
+                            local Hue =
+                                (
+                                    HueFlow
+                                    +
+                                    Norm
+                                    *
+                                    0.68
+                                )
+                                %
+                                1
+
+                            local BaseColor =
+                                Color3.fromHSV(
+                                    Hue,
+                                    0.62,
+                                    1
+                                ):
+                                    Lerp(
+                                        Entry.Palette.Accent,
+                                        0.25
+                                    )
+
+                            local Shine =
+                                math.clamp(
+                                    1
+                                    -
+                                    math.abs(
+                                        Norm
+                                        -
+                                        Band
+                                    )
+                                    /
+                                    0.24,
+
+                                    0,
+                                    1
+                                )
+
+                            Glyph.Label.TextColor3 =
+                                BaseColor:
+                                    Lerp(
+                                        Color3.new(
+                                            1,
+                                            1,
+                                            1
+                                        ),
+
+                                        Shine
+                                    )
+
+                            Glyph.Gradient.Offset =
+                                Vector2.new(
+                                    (
+                                        (
+                                            Now
+                                            *
+                                            1.8
+                                            +
+                                            Glyph.Phase
+                                            *
+                                            0.06
+                                        )
+                                        %
+                                        2
+                                    )
+                                    -
+                                    1,
+
+                                    0
+                                )
+
+                            Glyph.Gradient.Rotation =
+                                18
+                                +
+                                math.sin(
+                                    Now
+                                    *
+                                    1.8
+                                    +
+                                    Glyph.Phase
+                                )
+                                *
+                                16
                         end
                     end
+
+                else
+
+                    for _,
+                        Glyph
+                    in ipairs(
+                        Entry.Characters
+                    )
+                    do
+
+                        if Glyph.Gradient then
+
+                            Glyph.Label.TextColor3 =
+                                Entry.Palette.Main
+
+                            Glyph.Gradient.Offset =
+                                Vector2.new(
+                                    -1,
+                                    0
+                                )
+                        end
+                    end
+                end
+
+                if
+                    Age
+                    >=
+                    Entry.FadeStart
+                then
+
+                    CTX.FoilSpawnFallingGlyphs(
+                        Entry,
+                        Now
+                    )
+
+                else
+
+                    for _,
+                        Glyph
+                    in ipairs(
+                        Entry.Characters
+                    )
+                    do
+
+                        local LocalAge =
+                            Age
+                            -
+                            Glyph.Delay
+
+                        local Label =
+                            Glyph.Label
+
+                        if LocalAge < 0 then
+
+                            Label.TextTransparency =
+                                1
+
+                            Label.Position =
+                                UDim2.fromOffset(
+                                    Glyph.X,
+                                    -42
+                                )
+
+                            Label.Rotation =
+                                -10
+
+                        else
+
+                            local Eased =
+                                CTX.TweenService:
+                                    GetValue(
+                                        math.clamp(
+                                            LocalAge
+                                            /
+                                            Entry.AppearDuration,
+
+                                            0,
+                                            1
+                                        ),
+
+                                        Enum.EasingStyle.Quint,
+                                        Enum.EasingDirection.Out
+                                    )
+
+                            Label.Position =
+                                UDim2.fromOffset(
+                                    Glyph.X,
+                                    -42
+                                    *
+                                    (
+                                        1
+                                        -
+                                        Eased
+                                    )
+                                )
+
+                            Label.TextTransparency =
+                                1
+                                -
+                                Eased
+
+                            Label.Rotation =
+                                (
+                                    1
+                                    -
+                                    Eased
+                                )
+                                *
+                                math.sin(
+                                    LocalAge
+                                    *
+                                    18
+                                    +
+                                    Glyph.Phase
+                                )
+                                *
+                                8
+                        end
+                    end
+                end
+
+            else
+
+                local AllDone =
+                    true
+
+                for _,
+                    Glyph
+                in ipairs(
+                    Entry.FallingGlyphs
                 )
+                do
+
+                    local Part =
+                        Glyph.Part
+
+                    if
+                        Part
+                        and
+                        Part.Parent
+                    then
+
+                        local LocalAge =
+                            Now
+                            -
+                            Glyph.StartAt
+
+                        if LocalAge < 0 then
+
+                            AllDone =
+                                false
+
+                        elseif
+                            LocalAge
+                            <
+                            Glyph.FallTime
+                        then
+
+                            AllDone =
+                                false
+
+                            local Eased =
+                                CTX.TweenService:
+                                    GetValue(
+                                        math.clamp(
+                                            LocalAge
+                                            /
+                                            Glyph.FallTime,
+
+                                            0,
+                                            1
+                                        ),
+
+                                        Enum.EasingStyle.Bounce,
+                                        Enum.EasingDirection.Out
+                                    )
+
+                            Part.CFrame =
+                                Glyph.StartCF:
+                                    Lerp(
+                                        Glyph.TargetCF,
+                                        Eased
+                                    )
+
+                        elseif
+                            LocalAge
+                            <
+                            Glyph.FallTime
+                            +
+                            Glyph.HoldTime
+                        then
+
+                            AllDone =
+                                false
+
+                            Part.CFrame =
+                                Glyph.TargetCF
+
+                        elseif
+                            LocalAge
+                            <
+                            Glyph.FallTime
+                            +
+                            Glyph.HoldTime
+                            +
+                            Glyph.FadeTime
+                        then
+
+                            AllDone =
+                                false
+
+                            Part.CFrame =
+                                Glyph.TargetCF
+
+                            local Fade =
+                                math.clamp(
+                                    (
+                                        LocalAge
+                                        -
+                                        Glyph.FallTime
+                                        -
+                                        Glyph.HoldTime
+                                    )
+                                    /
+                                    Glyph.FadeTime,
+
+                                    0,
+                                    1
+                                )
+
+                            Glyph.Label.TextTransparency =
+                                Fade
+
+                            Glyph.Label.TextStrokeTransparency =
+                                0.04
+                                +
+                                0.96
+                                *
+                                Fade
+
+                        else
+
+                            Part:
+                                Destroy()
+
+                            Glyph.Part =
+                                nil
+                        end
+                    end
+                end
+
+                if AllDone then
+
+                    table.remove(
+                        CTX.Foil3D.Active,
+                        Index
+                    )
+                end
             end
-        )
+        end
     end
+
+
+task.spawn(
+    function()
+
+        local Connection
+
+        Connection =
+            CTX.RunService.RenderStepped:
+                Connect(
+                    function()
+
+                        if
+                            CTX.Unloaded
+                            or
+                            Library.Unloaded
+                        then
+
+                            if Connection then
+                                Connection:
+                                    Disconnect()
+                            end
+
+                            CTX.ClearFoil3D()
+
+                            return
+                        end
+
+                        CTX.UpdateFoil3D()
+                    end
+                )
+    end
+)
 
         --------------------------------------------------------
         -- TEXT ESCAPE
@@ -26346,106 +27617,155 @@ if
         --------------------------------------------------------
 
         CTX.BuildKaraokeText =
-            function(
-                Line,
-                Position
-            )
+    function(
+        Line,
+        Position
+    )
 
-                if
-                    not
-                    CTX.Music3DLyrics.Karaoke
-                    or
-                    type(Line.words)
-                    ~=
-                    "table"
-                    or
-                    #Line.words
-                    ==
-                    0
-                then
+        CTX.Music3DLyrics.ActiveWordPulse =
+            0
 
-                    return
-                        CTX.EscapeLyricRichText(
-                            Line.text
-                        )
-                end
+        if
+            not CTX.Music3DLyrics.Karaoke
+            or
+            type(Line.words)
+            ~=
+            "table"
+            or
+            #Line.words
+            ==
+            0
+        then
 
-                local Output = {}
-
-                for _,
-                    Word
-                in ipairs(
-                    Line.words
+            return
+                CTX.EscapeLyricRichText(
+                    Line.text
                 )
-                do
+        end
 
-                    local Text =
-                        CTX.EscapeLyricRichText(
-                            Word.text
-                        )
+        local Output = {}
 
-                    local Start =
-                        Word.start
-                        or
-                        0
+        for _,
+            Word
+        in ipairs(
+            Line.words
+        )
+        do
 
-                    local Finish =
-                        Start
-                        +
-                        (
-                            Word.duration
-                            or
-                            0
-                        )
+            local Text =
+                CTX.EscapeLyricRichText(
+                    Word.text
+                )
 
-                    if
-                        Position
-                        >=
-                        Finish
-                    then
+            local Start =
+                tonumber(
+                    Word.start
+                )
+                or
+                0
 
-                        Output[
-                            #Output + 1
-                        ] =
-                            '<font color="#F5F5F8">'
-                            ..
-                            Text
-                            ..
-                            "</font>"
-
-                    elseif
-                        Position
-                        >=
-                        Start
-                    then
-
-                        Output[
-                            #Output + 1
-                        ] =
-                            '<font color="#E01A3F">'
-                            ..
-                            Text
-                            ..
-                            "</font>"
-
-                    else
-
-                        Output[
-                            #Output + 1
-                        ] =
-                            '<font color="#777780">'
-                            ..
-                            Text
-                            ..
-                            "</font>"
-                    end
-                end
-
-                return
-                    table.concat(
-                        Output
+            local Duration =
+                math.max(
+                    tonumber(
+                        Word.duration
                     )
+                    or
+                    0,
+
+                    0.05
+                )
+
+            local Finish =
+                Start
+                +
+                Duration
+
+            if
+                Position
+                >=
+                Finish
+            then
+
+                Output[
+                    #Output + 1
+                ] =
+                    '<font color="#F5F5F8">'
+                    ..
+                    Text
+                    ..
+                    '</font>'
+
+            elseif
+                Position
+                >=
+                Start
+            then
+
+                local Progress =
+                    math.clamp(
+                        (
+                            Position
+                            -
+                            Start
+                        )
+                        /
+                        Duration,
+
+                        0,
+                        1
+                    )
+
+                ------------------------------------------------
+                -- 当前字/词 Q 弹强度
+                ------------------------------------------------
+
+                local Pulse =
+                    math.sin(
+                        Progress
+                        *
+                        math.pi
+                    )
+
+                CTX.Music3DLyrics.ActiveWordPulse =
+                    math.max(
+                        CTX.Music3DLyrics.ActiveWordPulse
+                        or
+                        0,
+
+                        Pulse
+                    )
+
+                ------------------------------------------------
+                -- 唱到的词更亮、更粗
+                ------------------------------------------------
+
+                Output[
+                    #Output + 1
+                ] =
+                    '<b><font color="#FF3157">'
+                    ..
+                    Text
+                    ..
+                    '</font></b>'
+
+            else
+
+                Output[
+                    #Output + 1
+                ] =
+                    '<font color="#777780">'
+                    ..
+                    Text
+                    ..
+                    '</font>'
             end
+        end
+
+        return
+            table.concat(
+                Output
+            )
+    end
 
 --============================================================
 -- CART3R 2D SCREEN LYRICS
@@ -26563,6 +27883,298 @@ Lyric2DRoot.Visible =
 Lyric2DRoot.Parent =
     Lyric2DGui
 
+--------------------------------------------------------
+-- CART3R PREMIUM 2D LYRIC CARD
+--------------------------------------------------------
+
+Lyric2DRoot.Size =
+    UDim2.new(
+        CTX.IsMobile and 0.94 or 0.66,
+        0,
+        0,
+        150
+    )
+
+local Lyric2DCard =
+    Instance.new("Frame")
+
+Lyric2DCard.Name =
+    "PremiumCard"
+
+Lyric2DCard.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0.5
+    )
+
+Lyric2DCard.Position =
+    UDim2.fromScale(
+        0.5,
+        0.5
+    )
+
+Lyric2DCard.Size =
+    UDim2.new(
+        1,
+        0,
+        1,
+        0
+    )
+
+Lyric2DCard.BackgroundColor3 =
+    Color3.fromRGB(
+        7,
+        5,
+        8
+    )
+
+Lyric2DCard.BackgroundTransparency =
+    0.30
+
+Lyric2DCard.BorderSizePixel =
+    0
+
+Lyric2DCard.ZIndex =
+    0
+
+Lyric2DCard.Parent =
+    Lyric2DRoot
+
+local CardCorner =
+    Instance.new("UICorner")
+
+CardCorner.CornerRadius =
+    UDim.new(
+        0,
+        18
+    )
+
+CardCorner.Parent =
+    Lyric2DCard
+
+local CardStroke =
+    Instance.new("UIStroke")
+
+CardStroke.Color =
+    Color3.fromRGB(
+        135,
+        20,
+        38
+    )
+
+CardStroke.Transparency =
+    0.42
+
+CardStroke.Thickness =
+    1.3
+
+CardStroke.Parent =
+    Lyric2DCard
+
+local CardGradient =
+    Instance.new("UIGradient")
+
+CardGradient.Rotation =
+    90
+
+CardGradient.Color =
+    ColorSequence.new({
+        ColorSequenceKeypoint.new(
+            0,
+            Color3.fromRGB(
+                32,
+                8,
+                14
+            )
+        ),
+
+        ColorSequenceKeypoint.new(
+            1,
+            Color3.fromRGB(
+                5,
+                4,
+                7
+            )
+        ),
+    })
+
+CardGradient.Parent =
+    Lyric2DCard
+
+
+local Lyric2DPrevious =
+    Instance.new("TextLabel")
+
+Lyric2DPrevious.Name =
+    "Previous"
+
+Lyric2DPrevious.BackgroundTransparency =
+    1
+
+Lyric2DPrevious.Position =
+    UDim2.new(
+        0,
+        18,
+        0,
+        8
+    )
+
+Lyric2DPrevious.Size =
+    UDim2.new(
+        1,
+        -36,
+        0,
+        26
+    )
+
+Lyric2DPrevious.Font =
+    Enum.Font.GothamMedium
+
+Lyric2DPrevious.TextSize =
+    CTX.IsMobile and 12 or 13
+
+Lyric2DPrevious.TextColor3 =
+    Color3.fromRGB(
+        115,
+        110,
+        120
+    )
+
+Lyric2DPrevious.TextTransparency =
+    0.28
+
+Lyric2DPrevious.TextWrapped =
+    true
+
+Lyric2DPrevious.TextXAlignment =
+    Enum.TextXAlignment.Center
+
+Lyric2DPrevious.ZIndex =
+    2
+
+Lyric2DPrevious.Parent =
+    Lyric2DRoot
+
+
+local Lyric2DScale =
+    Instance.new("UIScale")
+
+Lyric2DScale.Scale =
+    1
+
+Lyric2DScale.Parent =
+    Lyric2DCurrent
+
+
+local Lyric2DProgressBack =
+    Instance.new("Frame")
+
+Lyric2DProgressBack.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0.5
+    )
+
+Lyric2DProgressBack.Position =
+    UDim2.new(
+        0.5,
+        0,
+        1,
+        -13
+    )
+
+Lyric2DProgressBack.Size =
+    UDim2.new(
+        0.44,
+        0,
+        0,
+        3
+    )
+
+Lyric2DProgressBack.BackgroundColor3 =
+    Color3.fromRGB(
+        55,
+        35,
+        40
+    )
+
+Lyric2DProgressBack.BackgroundTransparency =
+    0.2
+
+Lyric2DProgressBack.BorderSizePixel =
+    0
+
+Lyric2DProgressBack.ZIndex =
+    4
+
+Lyric2DProgressBack.Parent =
+    Lyric2DRoot
+
+local ProgressCorner =
+    Instance.new("UICorner")
+
+ProgressCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+ProgressCorner.Parent =
+    Lyric2DProgressBack
+
+
+local Lyric2DProgress =
+    Instance.new("Frame")
+
+Lyric2DProgress.Size =
+    UDim2.fromScale(
+        0,
+        1
+    )
+
+Lyric2DProgress.BackgroundColor3 =
+    Color3.fromRGB(
+        231,
+        42,
+        66
+    )
+
+Lyric2DProgress.BorderSizePixel =
+    0
+
+Lyric2DProgress.ZIndex =
+    5
+
+Lyric2DProgress.Parent =
+    Lyric2DProgressBack
+
+local FillCorner =
+    Instance.new("UICorner")
+
+FillCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+FillCorner.Parent =
+    Lyric2DProgress
+
+
+CTX.Music2DLyrics.LastIndex =
+    0
+
+CTX.Music2DLyrics.Card =
+    Lyric2DCard
+
+CTX.Music2DLyrics.Previous =
+    Lyric2DPrevious
+
+CTX.Music2DLyrics.Scale =
+    Lyric2DScale
+
+CTX.Music2DLyrics.Progress =
+    Lyric2DProgress
 
 --------------------------------------------------------
 -- 当前歌词远层辉光
@@ -26657,7 +28269,7 @@ Lyric2DCurrent.BackgroundTransparency =
 Lyric2DCurrent.Position =
     UDim2.fromOffset(
         0,
-        15
+        39
     )
 
 Lyric2DCurrent.Size =
@@ -26732,7 +28344,7 @@ Lyric2DTranslation.BackgroundTransparency =
 Lyric2DTranslation.Position =
     UDim2.fromOffset(
         0,
-        59
+        82
     )
 
 Lyric2DTranslation.Size =
@@ -26794,7 +28406,7 @@ Lyric2DNext.BackgroundTransparency =
 Lyric2DNext.Position =
     UDim2.fromOffset(
         0,
-        83
+        108
     )
 
 Lyric2DNext.Size =
@@ -27594,6 +29206,573 @@ Lyric2DConnection =
                     BestCFrame
             end
 
+--------------------------------------------------------
+-- CART3R SMART 3D LYRIC SPACE
+-- 第一人称保持原效果 / 第三人称角色环绕
+--------------------------------------------------------
+
+CTX.Music3DLyrics.OrbitAngle =
+    CTX.Music3DLyrics.OrbitAngle
+    or
+    0
+
+CTX.Music3DLyrics.OrbitTargetAngle =
+    CTX.Music3DLyrics.OrbitTargetAngle
+    or
+    0
+
+CTX.Music3DLyrics.LastOrbitIndex =
+    CTX.Music3DLyrics.LastOrbitIndex
+    or
+    -1
+
+
+CTX.IsCART3RFirstPerson =
+    function()
+
+        local Camera =
+            workspace.CurrentCamera
+
+        if not Camera then
+            return false
+        end
+
+        if
+            CTX.LocalPlayer.CameraMode
+            ==
+            Enum.CameraMode.LockFirstPerson
+        then
+            return true
+        end
+
+        local Character =
+            CTX.LocalPlayer.Character
+
+        local Head =
+            Character
+            and
+            Character:
+                FindFirstChild(
+                    "Head"
+                )
+
+        if not Head then
+            return false
+        end
+
+        return
+            (
+                Camera.CFrame.Position
+                -
+                Head.Position
+            ).Magnitude
+            <
+            1.35
+    end
+
+
+--------------------------------------------------------
+-- 长歌词自动缩放
+--------------------------------------------------------
+
+CTX.Get3DLyricAutoScale =
+    function(Text)
+
+        Text =
+            tostring(
+                Text
+                or
+                ""
+            )
+
+        local Label =
+            CTX.MusicLyricCurrent
+
+        if
+            not Label
+            or
+            Text == ""
+        then
+            return 1
+        end
+
+        local AvailableWidth =
+            tonumber(
+                Label.AbsoluteSize.X
+            )
+            or
+            0
+
+        if AvailableWidth <= 20 then
+
+            local Length =
+                utf8.len(Text)
+                or
+                #Text
+
+            if Length <= 18 then
+                return 1
+            elseif Length <= 28 then
+                return 0.92
+            elseif Length <= 40 then
+                return 0.84
+            else
+                return 0.74
+            end
+        end
+
+        local TextService =
+            game:GetService(
+                "TextService"
+            )
+
+        local TestSize =
+            42
+
+        local Measured
+
+        local Success =
+            pcall(
+                function()
+
+                    Measured =
+                        TextService:
+                            GetTextSize(
+
+                                Text,
+
+                                TestSize,
+
+                                Label.Font,
+
+                                Vector2.new(
+                                    10000,
+                                    200
+                                )
+                            )
+                end
+            )
+
+        if
+            not Success
+            or
+            not Measured
+            or
+            Measured.X
+            <=
+            0
+        then
+            return 1
+        end
+
+        local Ratio =
+            (
+                AvailableWidth
+                *
+                0.92
+            )
+            /
+            Measured.X
+
+        return
+            math.clamp(
+                Ratio,
+                0.72,
+                1
+            )
+    end
+
+
+--------------------------------------------------------
+-- 第三人称环绕歌词
+--------------------------------------------------------
+
+CTX.Get3DLyricOrbitCFrame =
+    function(
+        DeltaTime,
+        Index
+    )
+
+        local Camera =
+            workspace.CurrentCamera
+
+        local Character =
+            CTX.LocalPlayer.Character
+
+        local Root =
+            Character
+            and
+            (
+                Character:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+                or
+                Character:
+                    FindFirstChild(
+                        "Head"
+                    )
+            )
+
+        if
+            not Camera
+            or
+            not Root
+        then
+            return nil
+        end
+
+        ------------------------------------------------
+        -- 每句换一个目标角度
+        ------------------------------------------------
+
+        if
+            Index
+            ~=
+            CTX.Music3DLyrics.LastOrbitIndex
+        then
+
+            CTX.Music3DLyrics.LastOrbitIndex =
+                Index
+
+            local Angles = {
+                -70,
+                -35,
+                0,
+                35,
+                70,
+                110,
+                -110,
+            }
+
+            local Pick =
+                (
+                    (
+                        Index
+                        or
+                        1
+                    )
+                    -
+                    1
+                )
+                %
+                #Angles
+                +
+                1
+
+            CTX.Music3DLyrics.OrbitTargetAngle =
+                math.rad(
+                    Angles[Pick]
+                )
+        end
+
+        ------------------------------------------------
+        -- 平滑转到新角度
+        ------------------------------------------------
+
+        local Current =
+            CTX.Music3DLyrics.OrbitAngle
+            or
+            0
+
+        local Target =
+            CTX.Music3DLyrics.OrbitTargetAngle
+            or
+            0
+
+        local Difference =
+            math.atan2(
+                math.sin(
+                    Target
+                    -
+                    Current
+                ),
+
+                math.cos(
+                    Target
+                    -
+                    Current
+                )
+            )
+
+        Current +=
+            Difference
+            *
+            math.clamp(
+                DeltaTime
+                *
+                3.5,
+
+                0,
+                1
+            )
+
+        ------------------------------------------------
+        -- 很慢的自然漂移
+        ------------------------------------------------
+
+        local Drift =
+            math.sin(
+                os.clock()
+                *
+                0.32
+            )
+            *
+            math.rad(5)
+
+        CTX.Music3DLyrics.OrbitAngle =
+            Current
+
+        local Angle =
+            Current
+            +
+            Drift
+
+        ------------------------------------------------
+        -- 镜头越远，环绕半径稍微越大
+        ------------------------------------------------
+
+        local CameraDistance =
+            (
+                Camera.CFrame.Position
+                -
+                Root.Position
+            ).Magnitude
+
+        local BaseDistance =
+            tonumber(
+                CTX.Music3DLyrics.Distance
+            )
+            or
+            10
+
+        local Radius =
+            math.clamp(
+
+                BaseDistance
+                *
+                0.55
+                +
+                CameraDistance
+                *
+                0.16,
+
+                5.2,
+                11.5
+            )
+
+        local Height =
+            2.4
+            +
+            math.sin(
+                os.clock()
+                *
+                1.25
+            )
+            *
+            0.18
+
+        local Offset =
+            Vector3.new(
+
+                math.sin(
+                    Angle
+                )
+                *
+                Radius,
+
+                Height,
+
+                math.cos(
+                    Angle
+                )
+                *
+                Radius
+            )
+
+        local Desired =
+            Root.Position
+            +
+            Offset
+
+        ------------------------------------------------
+        -- 智能避障：
+        -- 原位置 → 往人物收 → 左右 → 上 → 下
+        ------------------------------------------------
+
+        local Ignore = {
+            Character,
+        }
+
+        if
+            CTX.MusicLyricAnchor
+        then
+
+            Ignore[
+                #Ignore + 1
+            ] =
+                CTX.MusicLyricAnchor
+        end
+
+        local RayParams =
+            RaycastParams.new()
+
+        RayParams.FilterType =
+            Enum.RaycastFilterType.Exclude
+
+        RayParams.FilterDescendantsInstances =
+            Ignore
+
+        RayParams.IgnoreWater =
+            true
+
+        local ToRoot =
+            Root.Position
+            -
+            Desired
+
+        local Side =
+            Vector3.new(
+                -Offset.Z,
+                0,
+                Offset.X
+            )
+
+        if Side.Magnitude > 0.01 then
+            Side = Side.Unit
+        end
+
+        local Candidates = {
+
+            Desired,
+
+            Desired
+            +
+            ToRoot.Unit
+            *
+            1.4,
+
+            Desired
+            +
+            Side
+            *
+            1.4,
+
+            Desired
+            -
+            Side
+            *
+            1.4,
+
+            Desired
+            +
+            Vector3.new(
+                0,
+                1.1,
+                0
+            ),
+
+            Desired
+            -
+            Vector3.new(
+                0,
+                0.8,
+                0
+            ),
+        }
+
+        local Best =
+            Desired
+
+        for _,
+            Candidate
+        in ipairs(
+            Candidates
+        )
+        do
+
+            local Direction =
+                Candidate
+                -
+                Camera.CFrame.Position
+
+            local Hit =
+                workspace:
+                    Raycast(
+
+                        Camera.CFrame.Position,
+
+                        Direction,
+
+                        RayParams
+                    )
+
+            if not Hit then
+
+                Best =
+                    Candidate
+
+                break
+            end
+        end
+
+        ------------------------------------------------
+        -- 如果仍然被墙挡住，拉到墙前
+        ------------------------------------------------
+
+        local FinalDirection =
+            Best
+            -
+            Camera.CFrame.Position
+
+        local Hit =
+            workspace:
+                Raycast(
+
+                    Camera.CFrame.Position,
+
+                    FinalDirection,
+
+                    RayParams
+                )
+
+        if
+            Hit
+            and
+            FinalDirection.Magnitude
+            >
+            0.1
+        then
+
+            Best =
+                Camera.CFrame.Position
+                +
+                FinalDirection.Unit
+                *
+                math.max(
+                    3.5,
+
+                    (
+                        Hit.Position
+                        -
+                        Camera.CFrame.Position
+                    ).Magnitude
+                    -
+                    0.8
+                )
+        end
+
+        ------------------------------------------------
+        -- 位置跟人物走，但文字永远朝向相机
+        ------------------------------------------------
+
+        return
+            CFrame.lookAt(
+                Best,
+                Camera.CFrame.Position
+            )
+    end
+
         --------------------------------------------------------
         -- WRAP PLAY FUNCTION
         -- 不修改原来的播放器主体
@@ -28173,6 +30352,1559 @@ task.spawn(
     end
 )
 
+--------------------------------------------------------
+-- CART3R 一起听 / LISTEN TOGETHER
+--------------------------------------------------------
+
+CTX.TogetherListen = {
+    Enabled = false,
+
+    Radius = 20,
+
+    AllowGuestControl = true,
+
+    Following = nil,
+
+    Peers = {},
+
+    IgnoreUntil = {},
+
+    Popup = nil,
+
+    PopupUserId = nil,
+
+    LastHeartbeat = 0,
+
+    LastPoll = 0,
+
+    SyncBusy = false,
+}
+
+do
+    local SafeJobId =
+        tostring(
+            game.JobId
+            or
+            ""
+        ):
+            gsub(
+                "[^%w%-_]",
+                ""
+            )
+
+    CTX.TogetherListen.Topic =
+        "cart3r_"
+        ..
+        tostring(
+            game.PlaceId
+        )
+        ..
+        "_"
+        ..
+        SafeJobId
+end
+
+
+CTX.TogetherRequest =
+    function(Options)
+
+        local Request =
+            CTX.GetExecutorRequest()
+
+        if
+            type(Request)
+            ~=
+            "function"
+        then
+            return nil
+        end
+
+        local Success,
+            Response =
+            pcall(
+                Request,
+                Options
+            )
+
+        if not Success then
+            return nil
+        end
+
+        return Response
+    end
+
+
+CTX.TogetherPublish =
+    function(Data)
+
+        if
+            not CTX.TogetherListen.Enabled
+        then
+            return
+        end
+
+        local Topic =
+            CTX.TogetherListen.Topic
+
+        if
+            not Topic
+            or
+            Topic == ""
+        then
+            return
+        end
+
+        Data.uid =
+            CTX.LocalPlayer.UserId
+
+        Data.sent =
+            os.time()
+
+        local Payload =
+            HttpService:
+                JSONEncode(Data)
+
+        local Body =
+            HttpService:
+                JSONEncode({
+                    topic = Topic,
+
+                    title =
+                        "CART3R-LISTEN",
+
+                    message =
+                        Payload,
+
+                    priority = 1,
+                })
+
+        task.spawn(
+            function()
+
+                CTX.TogetherRequest({
+                    Url =
+                        "https://ntfy.sh/",
+
+                    Method =
+                        "POST",
+
+                    Headers = {
+                        ["Content-Type"] =
+                            "application/json",
+
+                        ["User-Agent"] =
+                            "CART3R/1.0",
+                    },
+
+                    Body =
+                        Body,
+                })
+            end
+        )
+    end
+
+
+CTX.TogetherHeartbeat =
+    function()
+
+        local Result =
+            CTX.MusicState
+            and
+            CTX.MusicState.CurrentResult
+
+        if
+            not Result
+            or
+            not Result.id
+        then
+
+            CTX.TogetherPublish({
+                kind =
+                    "presence",
+
+                listening =
+                    false,
+            })
+
+            return
+        end
+
+        CTX.TogetherPublish({
+            kind =
+                "presence",
+
+            listening =
+                true,
+
+            leader =
+                CTX.TogetherListen.Following
+                or
+                CTX.LocalPlayer.UserId,
+
+            song = {
+                id =
+                    tostring(
+                        Result.id
+                    ),
+
+                source =
+                    tostring(
+                        Result.source
+                        or
+                        "netease"
+                    ),
+
+                name =
+                    tostring(
+                        Result.name
+                        or
+                        ""
+                    ),
+
+                artist =
+                    tostring(
+                        Result.artist
+                        or
+                        ""
+                    ),
+
+                cover =
+                    Result.cover,
+
+                duration =
+                    tonumber(
+                        Result.duration
+                        or
+                        0
+                    )
+                    or
+                    0,
+            },
+
+            position =
+                CTX.MusicSound
+                and
+                tonumber(
+                    CTX.MusicSound.TimePosition
+                )
+                or
+                0,
+
+            playing =
+                CTX.MusicSound
+                and
+                CTX.MusicSound.Playing
+                ==
+                true
+                or
+                false,
+
+            allowControl =
+                CTX.TogetherListen.AllowGuestControl
+                ==
+                true,
+        })
+    end
+
+
+CTX.TogetherSendControl =
+    function(Action)
+
+        local Target =
+            CTX.TogetherListen.Following
+
+        if not Target then
+            return false
+        end
+
+        CTX.TogetherPublish({
+            kind =
+                "control",
+
+            to =
+                Target,
+
+            action =
+                Action,
+        })
+
+        return true
+    end
+
+
+CTX.TogetherClosePopup =
+    function()
+
+        if
+            CTX.TogetherListen.Popup
+        then
+
+            pcall(
+                function()
+
+                    CTX.TogetherListen.Popup:
+                        Destroy()
+                end
+            )
+        end
+
+        CTX.TogetherListen.Popup =
+            nil
+
+        CTX.TogetherListen.PopupUserId =
+            nil
+    end
+
+
+CTX.TogetherJoin =
+    function(UserId)
+
+        local Peer =
+            CTX.TogetherListen.Peers[
+                UserId
+            ]
+
+        if
+            not Peer
+            or
+            not Peer.song
+        then
+            return
+        end
+
+        local Leader =
+            tonumber(
+                Peer.leader
+            )
+            or
+            tonumber(UserId)
+
+        CTX.TogetherListen.Following =
+            Leader
+
+        CTX.TogetherClosePopup()
+
+        CTX.Notify(
+            "一起听",
+            "已加入 "
+            ..
+            tostring(
+                Peer.playerName
+                or
+                "玩家"
+            )
+            ..
+            " 的一起听",
+            "headphones",
+            4
+        )
+
+        local Song =
+            Peer.song
+
+        CTX.PlayNeteaseResult(
+            {
+                id =
+                    Song.id,
+
+                source =
+                    Song.source,
+
+                name =
+                    Song.name,
+
+                artist =
+                    Song.artist,
+
+                cover =
+                    Song.cover,
+
+                duration =
+                    Song.duration,
+            }
+        )
+
+        task.spawn(
+            function()
+
+                local Started =
+                    os.clock()
+
+                while
+                    os.clock()
+                    -
+                    Started
+                    <
+                    18
+                do
+
+                    if
+                        CTX.MusicState.Loaded
+                        and
+                        CTX.MusicSound.IsLoaded
+                    then
+                        break
+                    end
+
+                    task.wait(
+                        0.15
+                    )
+                end
+
+                local Latest =
+                    CTX.TogetherListen.Peers[
+                        Leader
+                    ]
+                    or
+                    Peer
+
+                if
+                    Latest
+                    and
+                    CTX.MusicSound
+                    and
+                    CTX.MusicSound.IsLoaded
+                then
+
+                    local Target =
+                        tonumber(
+                            Latest.position
+                        )
+                        or
+                        0
+
+                    local Age =
+                        math.max(
+                            0,
+                            os.time()
+                            -
+                            tonumber(
+                                Latest.sent
+                                or
+                                os.time()
+                            )
+                        )
+
+                    if Latest.playing then
+                        Target += Age
+                    end
+
+                    pcall(
+                        function()
+
+                            CTX.MusicSound.TimePosition =
+                                math.max(
+                                    0,
+                                    Target
+                                )
+                        end
+                    )
+
+                    if Latest.playing then
+
+                        CTX.MusicSound:
+                            Resume()
+
+                    else
+
+                        CTX.MusicSound:
+                            Pause()
+                    end
+                end
+            end
+        )
+    end
+
+
+CTX.TogetherShowPopup =
+    function(Player, Peer)
+
+        if
+            CTX.TogetherListen.PopupUserId
+            ==
+            Player.UserId
+        then
+            return
+        end
+
+        CTX.TogetherClosePopup()
+
+        local Character =
+            Player.Character
+
+        local Head =
+            Character
+            and
+            Character:
+                FindFirstChild(
+                    "Head"
+                )
+
+        if not Head then
+            return
+        end
+
+        local GUI =
+            Instance.new(
+                "BillboardGui"
+            )
+
+        GUI.Name =
+            "CART3R_TOGETHER_INVITE"
+
+        GUI.Adornee =
+            Head
+
+        GUI.AlwaysOnTop =
+            true
+
+        GUI.LightInfluence =
+            0
+
+        GUI.Size =
+            UDim2.fromOffset(
+                290,
+                118
+            )
+
+        GUI.StudsOffset =
+            Vector3.new(
+                0,
+                3.25,
+                0
+            )
+
+        GUI.Parent =
+            CTX.LocalPlayer:
+                WaitForChild(
+                    "PlayerGui"
+                )
+
+        local Root =
+            Instance.new(
+                "Frame"
+            )
+
+        Root.AnchorPoint =
+            Vector2.new(
+                0.5,
+                0.5
+            )
+
+        Root.Position =
+            UDim2.fromScale(
+                0.5,
+                0.5
+            )
+
+        Root.Size =
+            UDim2.fromScale(
+                1,
+                1
+            )
+
+        Root.BackgroundColor3 =
+            Color3.fromRGB(
+                8,
+                6,
+                10
+            )
+
+        Root.BackgroundTransparency =
+            0.08
+
+        Root.BorderSizePixel =
+            0
+
+        Root.Parent =
+            GUI
+
+        local Corner =
+            Instance.new(
+                "UICorner"
+            )
+
+        Corner.CornerRadius =
+            UDim.new(
+                0,
+                18
+            )
+
+        Corner.Parent =
+            Root
+
+        local Stroke =
+            Instance.new(
+                "UIStroke"
+            )
+
+        Stroke.Color =
+            Color3.fromRGB(
+                231,
+                42,
+                66
+            )
+
+        Stroke.Transparency =
+            0.18
+
+        Stroke.Thickness =
+            1.4
+
+        Stroke.Parent =
+            Root
+
+        local Scale =
+            Instance.new(
+                "UIScale"
+            )
+
+        Scale.Scale =
+            0.25
+
+        Scale.Parent =
+            Root
+
+        local Title =
+            Instance.new(
+                "TextLabel"
+            )
+
+        Title.BackgroundTransparency =
+            1
+
+        Title.Position =
+            UDim2.fromOffset(
+                15,
+                10
+            )
+
+        Title.Size =
+            UDim2.new(
+                1,
+                -30,
+                0,
+                42
+            )
+
+        Title.Font =
+            Enum.Font.GothamBold
+
+        Title.TextSize =
+            16
+
+        Title.TextWrapped =
+            true
+
+        Title.TextColor3 =
+            Color3.fromRGB(
+                250,
+                240,
+                244
+            )
+
+        Title.Text =
+            Player.DisplayName
+            ..
+            " 正在听歌\n你想加入吗？"
+
+        Title.Parent =
+            Root
+
+        local Song =
+            Instance.new(
+                "TextLabel"
+            )
+
+        Song.BackgroundTransparency =
+            1
+
+        Song.Position =
+            UDim2.fromOffset(
+                15,
+                52
+            )
+
+        Song.Size =
+            UDim2.new(
+                1,
+                -110,
+                0,
+                24
+            )
+
+        Song.Font =
+            Enum.Font.GothamMedium
+
+        Song.TextSize =
+            12
+
+        Song.TextXAlignment =
+            Enum.TextXAlignment.Left
+
+        Song.TextColor3 =
+            Color3.fromRGB(
+                180,
+                168,
+                175
+            )
+
+        Song.TextTruncate =
+            Enum.TextTruncate.AtEnd
+
+        Song.Text =
+            tostring(
+                Peer.song
+                and
+                Peer.song.name
+                or
+                ""
+            )
+
+        Song.Parent =
+            Root
+
+        local Yes =
+            Instance.new(
+                "TextButton"
+            )
+
+        Yes.Size =
+            UDim2.fromOffset(
+                44,
+                34
+            )
+
+        Yes.Position =
+            UDim2.new(
+                1,
+                -98,
+                1,
+                -45
+            )
+
+        Yes.BackgroundColor3 =
+            Color3.fromRGB(
+                32,
+                155,
+                92
+            )
+
+        Yes.Text =
+            "✓"
+
+        Yes.Font =
+            Enum.Font.GothamBlack
+
+        Yes.TextSize =
+            22
+
+        Yes.TextColor3 =
+            Color3.new(
+                1,
+                1,
+                1
+            )
+
+        Yes.Parent =
+            Root
+
+        local YesCorner =
+            Corner:
+                Clone()
+
+        YesCorner.CornerRadius =
+            UDim.new(
+                0,
+                12
+            )
+
+        YesCorner.Parent =
+            Yes
+
+        local No =
+            Yes:
+                Clone()
+
+        No.Position =
+            UDim2.new(
+                1,
+                -49,
+                1,
+                -45
+            )
+
+        No.BackgroundColor3 =
+            Color3.fromRGB(
+                157,
+                37,
+                53
+            )
+
+        No.Text =
+            "×"
+
+        No.Parent =
+            Root
+
+        CTX.TweenService:
+            Create(
+                Scale,
+
+                TweenInfo.new(
+                    0.48,
+                    Enum.EasingStyle.Back,
+                    Enum.EasingDirection.Out
+                ),
+
+                {
+                    Scale = 1,
+                }
+            ):
+            Play()
+
+        Yes.MouseButton1Click:
+            Connect(
+                function()
+
+                    CTX.TogetherJoin(
+                        Player.UserId
+                    )
+                end
+            )
+
+        No.MouseButton1Click:
+            Connect(
+                function()
+
+                    CTX.TogetherListen.IgnoreUntil[
+                        Player.UserId
+                    ] =
+                        os.clock()
+                        +
+                        30
+
+                    CTX.TweenService:
+                        Create(
+                            Scale,
+
+                            TweenInfo.new(
+                                0.2,
+                                Enum.EasingStyle.Back,
+                                Enum.EasingDirection.In
+                            ),
+
+                            {
+                                Scale = 0,
+                            }
+                        ):
+                        Play()
+
+                    task.delay(
+                        0.2,
+                        CTX.TogetherClosePopup
+                    )
+                end
+            )
+
+        CTX.TogetherListen.Popup =
+            GUI
+
+        CTX.TogetherListen.PopupUserId =
+            Player.UserId
+    end
+
+
+CTX.TogetherPoll =
+    function()
+
+        if
+            not CTX.TogetherListen.Enabled
+        then
+            return
+        end
+
+        local Response =
+            CTX.TogetherRequest({
+                Url =
+                    "https://ntfy.sh/"
+                    ..
+                    CTX.TogetherListen.Topic
+                    ..
+                    "/json?poll=1&since=6s",
+
+                Method =
+                    "GET",
+
+                Headers = {
+                    ["User-Agent"] =
+                        "CART3R/1.0",
+                },
+            })
+
+        if
+            not Response
+            or
+            type(
+                Response.Body
+            )
+            ~=
+            "string"
+        then
+            return
+        end
+
+        for Line
+        in Response.Body:
+            gmatch(
+                "[^\r\n]+"
+            )
+        do
+
+            local OkEnvelope,
+                Envelope =
+                pcall(
+                    HttpService.JSONDecode,
+                    HttpService,
+                    Line
+                )
+
+            if
+                OkEnvelope
+                and
+                Envelope
+                and
+                Envelope.event
+                ==
+                "message"
+                and
+                Envelope.title
+                ==
+                "CART3R-LISTEN"
+            then
+
+                local OkData,
+                    Data =
+                    pcall(
+                        HttpService.JSONDecode,
+                        HttpService,
+                        tostring(
+                            Envelope.message
+                            or
+                            ""
+                        )
+                    )
+
+                if
+                    OkData
+                    and
+                    type(Data)
+                    ==
+                    "table"
+                    and
+                    tonumber(
+                        Data.uid
+                    )
+                    ~=
+                    CTX.LocalPlayer.UserId
+                    and
+                    math.abs(
+                        os.time()
+                        -
+                        tonumber(
+                            Data.sent
+                            or
+                            0
+                        )
+                    )
+                    <=
+                    8
+                then
+
+                    local UserId =
+                        tonumber(
+                            Data.uid
+                        )
+
+                    if
+                        Data.kind
+                        ==
+                        "presence"
+                    then
+
+                        local Player =
+                            CTX.Players:
+                                GetPlayerByUserId(
+                                    UserId
+                                )
+
+                        Data.received =
+                            os.clock()
+
+                        Data.playerName =
+                            Player
+                            and
+                            Player.DisplayName
+                            or
+                            tostring(
+                                UserId
+                            )
+
+                        CTX.TogetherListen.Peers[
+                            UserId
+                        ] =
+                            Data
+
+                    elseif
+                        Data.kind
+                        ==
+                        "control"
+                        and
+                        tonumber(
+                            Data.to
+                        )
+                        ==
+                        CTX.LocalPlayer.UserId
+                        and
+                        CTX.TogetherListen.AllowGuestControl
+                    then
+
+                        if
+                            Data.action
+                            ==
+                            "toggle"
+                        then
+
+                            CTX.TogetherBaseToggle()
+
+                        elseif
+                            Data.action
+                            ==
+                            "next"
+                        then
+
+                            CTX.TogetherBaseStep(
+                                1
+                            )
+
+                        elseif
+                            Data.action
+                            ==
+                            "previous"
+                        then
+
+                            CTX.TogetherBaseStep(
+                                -1
+                            )
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+
+--------------------------------------------------------
+-- 接管播放按钮
+--------------------------------------------------------
+
+CTX.TogetherBaseToggle =
+    CTX.ToggleMusicPlayback
+
+CTX.ToggleMusicPlayback =
+    function()
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.Following
+        then
+
+            CTX.TogetherSendControl(
+                "toggle"
+            )
+
+            return
+        end
+
+        CTX.TogetherBaseToggle()
+    end
+
+
+CTX.TogetherBaseStep =
+    CTX.StepMusicQueue
+
+CTX.StepMusicQueue =
+    function(Delta)
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.Following
+        then
+
+            CTX.TogetherSendControl(
+                Delta > 0
+                and
+                "next"
+                or
+                "previous"
+            )
+
+            return
+        end
+
+        CTX.TogetherBaseStep(
+            Delta
+        )
+    end
+
+
+--------------------------------------------------------
+-- 一起听主循环
+--------------------------------------------------------
+
+task.spawn(
+    function()
+
+        while
+            not CTX.Unloaded
+            and
+            not Library.Unloaded
+        do
+
+            if
+                CTX.TogetherListen.Enabled
+            then
+
+                ------------------------------------------------
+                -- 心跳
+                ------------------------------------------------
+
+                if
+                    os.clock()
+                    -
+                    CTX.TogetherListen.LastHeartbeat
+                    >
+                    2
+                then
+
+                    CTX.TogetherListen.LastHeartbeat =
+                        os.clock()
+
+                    CTX.TogetherHeartbeat()
+                end
+
+                ------------------------------------------------
+                -- 拉取别人状态
+                ------------------------------------------------
+
+                if
+                    os.clock()
+                    -
+                    CTX.TogetherListen.LastPoll
+                    >
+                    2
+                then
+
+                    CTX.TogetherListen.LastPoll =
+                        os.clock()
+
+                    task.spawn(
+                        CTX.TogetherPoll
+                    )
+                end
+
+                ------------------------------------------------
+                -- 跟随主持人
+                ------------------------------------------------
+
+                local Following =
+                    CTX.TogetherListen.Following
+
+                if Following then
+
+                    local Peer =
+                        CTX.TogetherListen.Peers[
+                            Following
+                        ]
+
+                    if
+                        Peer
+                        and
+                        Peer.song
+                    then
+
+                        local Current =
+                            CTX.MusicState.CurrentResult
+
+                        local DifferentSong =
+                            not Current
+                            or
+                            tostring(
+                                Current.id
+                            )
+                            ~=
+                            tostring(
+                                Peer.song.id
+                            )
+                            or
+                            tostring(
+                                Current.source
+                                or
+                                "netease"
+                            )
+                            ~=
+                            tostring(
+                                Peer.song.source
+                                or
+                                "netease"
+                            )
+
+                        if
+                            DifferentSong
+                            and
+                            not CTX.TogetherListen.SyncBusy
+                        then
+
+                            CTX.TogetherListen.SyncBusy =
+                                true
+
+                            CTX.PlayNeteaseResult(
+                                Peer.song
+                            )
+
+                            task.delay(
+                                2.5,
+
+                                function()
+                                    CTX.TogetherListen.SyncBusy =
+                                        false
+                                end
+                            )
+
+                        elseif
+                            CTX.MusicSound
+                            and
+                            CTX.MusicSound.IsLoaded
+                        then
+
+                            local Target =
+                                tonumber(
+                                    Peer.position
+                                )
+                                or
+                                0
+
+                            if Peer.playing then
+
+                                Target +=
+                                    math.max(
+                                        0,
+                                        os.time()
+                                        -
+                                        tonumber(
+                                            Peer.sent
+                                            or
+                                            os.time()
+                                        )
+                                    )
+                            end
+
+                            local Difference =
+                                math.abs(
+                                    CTX.MusicSound.TimePosition
+                                    -
+                                    Target
+                                )
+
+                            if Difference > 1.15 then
+
+                                pcall(
+                                    function()
+                                        CTX.MusicSound.TimePosition =
+                                            Target
+                                    end
+                                )
+                            end
+
+                            if
+                                Peer.playing
+                                and
+                                not CTX.MusicSound.Playing
+                            then
+
+                                CTX.MusicSound:
+                                    Resume()
+
+                            elseif
+                                not Peer.playing
+                                and
+                                CTX.MusicSound.Playing
+                            then
+
+                                CTX.MusicSound:
+                                    Pause()
+                            end
+                        end
+                    end
+
+                else
+
+                    ------------------------------------------------
+                    -- 附近发现
+                    ------------------------------------------------
+
+                    local MyCharacter =
+                        CTX.LocalPlayer.Character
+
+                    local MyRoot =
+                        MyCharacter
+                        and
+                        MyCharacter:
+                            FindFirstChild(
+                                "HumanoidRootPart"
+                            )
+
+                    if MyRoot then
+
+                        local Found =
+                            false
+
+                        for UserId,
+                            Peer
+                        in pairs(
+                            CTX.TogetherListen.Peers
+                        )
+                        do
+
+                            if
+                                Peer.listening
+                                and
+                                os.clock()
+                                -
+                                (
+                                    Peer.received
+                                    or
+                                    0
+                                )
+                                <
+                                7
+                                and
+                                (
+                                    CTX.TogetherListen.IgnoreUntil[
+                                        UserId
+                                    ]
+                                    or
+                                    0
+                                )
+                                <
+                                os.clock()
+                            then
+
+                                local Player =
+                                    CTX.Players:
+                                        GetPlayerByUserId(
+                                            UserId
+                                        )
+
+                                local Root =
+                                    Player
+                                    and
+                                    Player.Character
+                                    and
+                                    Player.Character:
+                                        FindFirstChild(
+                                            "HumanoidRootPart"
+                                        )
+
+                                if
+                                    Root
+                                    and
+                                    (
+                                        Root.Position
+                                        -
+                                        MyRoot.Position
+                                    ).Magnitude
+                                    <=
+                                    CTX.TogetherListen.Radius
+                                then
+
+                                    Found =
+                                        true
+
+                                    CTX.TogetherShowPopup(
+                                        Player,
+                                        Peer
+                                    )
+
+                                    break
+                                end
+                            end
+                        end
+
+                        if
+                            not Found
+                            and
+                            CTX.TogetherListen.Popup
+                        then
+
+                            CTX.TogetherClosePopup()
+                        end
+                    end
+                end
+            else
+
+                CTX.TogetherClosePopup()
+            end
+
+            task.wait(
+                0.25
+            )
+        end
+    end
+)
+
+MusicRight:
+    AddDivider(
+        "一起听"
+    )
+
+MusicRight:
+    AddToggle(
+        "MusicTogetherEnabled",
+
+        {
+            Text =
+                "启用附近一起听",
+
+            Default =
+                false,
+
+            Callback =
+                function(Value)
+
+                    CTX.TogetherListen.Enabled =
+                        Value == true
+
+                    if not Value then
+
+                        CTX.TogetherListen.Following =
+                            nil
+
+                        CTX.TogetherListen.Peers =
+                            {}
+
+                        CTX.TogetherClosePopup()
+
+                        CTX.Notify(
+                            "一起听",
+                            "已关闭附近发现",
+                            "headphones",
+                            3
+                        )
+
+                    else
+
+                        CTX.Notify(
+                            "一起听",
+                            "已开启，靠近其他 CART3R 用户会出现邀请",
+                            "headphones",
+                            4
+                        )
+                    end
+                end,
+        }
+    )
+
+MusicRight:
+    AddToggle(
+        "MusicTogetherGuestControl",
+
+        {
+            Text =
+                "允许参与者切歌/暂停",
+
+            Default =
+                true,
+
+            Callback =
+                function(Value)
+
+                    CTX.TogetherListen.AllowGuestControl =
+                        Value == true
+                end,
+        }
+    )
+
+MusicRight:
+    AddSlider(
+        "MusicTogetherRadius",
+
+        {
+            Text =
+                "附近发现距离",
+
+            Default =
+                20,
+
+            Min =
+                8,
+
+            Max =
+                40,
+
+            Rounding =
+                0,
+
+            Suffix =
+                " Stud",
+
+            Callback =
+                function(Value)
+
+                    CTX.TogetherListen.Radius =
+                        tonumber(Value)
+                        or
+                        20
+                end,
+        }
+    )
+
+MusicRight:
+    AddButton({
+        Text =
+            "退出当前一起听",
+
+        Func =
+            function()
+
+                if
+                    not CTX.TogetherListen.Following
+                then
+
+                    CTX.Notify(
+                        "一起听",
+                        "当前没有加入别人的会话",
+                        "info",
+                        3
+                    )
+
+                    return
+                end
+
+                CTX.TogetherListen.Following =
+                    nil
+
+                CTX.Notify(
+                    "一起听",
+                    "已退出一起听，你现在恢复独立播放",
+                    "headphones",
+                    3
+                )
+            end,
+    })
+
         --------------------------------------------------------
         -- RENDER LOOP
         --------------------------------------------------------
@@ -28264,471 +31996,564 @@ task.spawn(
                                     true
 
                                 ------------------------------------------------
-                                -- SIZE
-                                ------------------------------------------------
-
-                                local UserScale =
-                                    (
-                                        State.Scale
-                                        or
-                                        100
-                                    )
-                                    /
-                                    100
-
-                                if
-                                    CTX.MusicLyricUIScale
-                                then
-
-                                    CTX.MusicLyricUIScale.Scale =
-                                        UserScale
-                                end
-
-                                ------------------------------------------------
-                                -- CAMERA
-                                ------------------------------------------------
-
-                                local Camera =
-                                    workspace.CurrentCamera
-
-                                if not Camera then
-                                    return
-                                end
-
-                                local Distance =
-                                    State.Distance
-                                    or
-                                    10
-
-                                ------------------------------------------------
-                                -- AUDIO
-                                ------------------------------------------------
-
-                                local Sound =
-                                    CTX.MusicSound
-
-                                local Position =
-                                    Sound
-                                    and
-                                    (
-                                        tonumber(
-                                            Sound.TimePosition
-                                        )
-                                        or
-                                        0
-                                    )
-                                    or
-                                    0
-
-                                ------------------------------------------------
-                                -- LINE
-                                ------------------------------------------------
-
-                                local Lyrics =
-                                    State.Lyrics
-
-                                local Index =
-                                    CTX.FindActiveLyricLine(
-                                        Lyrics,
-                                        Position
-                                    )
-
-                                if
-                                    Index
-                                    ~=
-                                    State.CurrentIndex
-                                then
-
-                                    State.CurrentIndex =
-                                        Index
-
-                                    State.LastLineChange =
-                                        os.clock()
-
-                                    if
-                                        State.Mode
-                                        ==
-                                        "沉浸散布"
-                                    then
-
-                                        CTX.UpdateLyricScatter()
-
-                                    elseif
-                                        State.Mode
-                                        ==
-                                        "世界固定"
-                                    then
-
-                                        State.FixedCFrame =
-                                            Camera.CFrame
-                                            *
-                                            CFrame.new(
-                                                0,
-                                                0,
-                                                -Distance
-                                            )
-                                    end
-                                end
-
-                                ------------------------------------------------
-                                -- POSITION
-                                ------------------------------------------------
-
-                                local TargetCFrame
-
-                                if
-                                    State.Mode
-                                    ==
-                                    "跟随视角"
-                                then
-
-                                    local Float =
-                                        math.sin(
-                                            os.clock()
-                                            *
-                                            1.45
-                                        )
-                                        *
-                                        0.10
-
-                                    TargetCFrame =
-                                        Camera.CFrame
-                                        *
-                                        CFrame.new(
-                                            0,
-                                            -0.15
-                                            +
-                                            Float,
-                                            -Distance
-                                        )
-
-                                elseif
-                                    State.Mode
-                                    ==
-                                    "世界固定"
-                                then
-
-                                    if
-                                        not
-                                        State.FixedCFrame
-                                    then
-
-                                        State.FixedCFrame =
-                                            Camera.CFrame
-                                            *
-                                            CFrame.new(
-                                                0,
-                                                0,
-                                                -Distance
-                                            )
-                                    end
-
-                                    TargetCFrame =
-                                        State.FixedCFrame
-
-                                else
-
-                                    if
-                                        not
-                                        State.FixedCFrame
-                                    then
-
-                                        CTX.UpdateLyricScatter()
-                                    end
-
-                                    TargetCFrame =
-                                        State.FixedCFrame
-                                end
-
-                                if TargetCFrame then
-
-                                    if
-                                        State.Mode
-                                        ==
-                                        "跟随视角"
-                                    then
-
-                                        Anchor.CFrame =
-                                            Anchor.CFrame:
-                                                Lerp(
-                                                    TargetCFrame,
-                                                    math.clamp(
-                                                        DeltaTime
-                                                        *
-                                                        8,
-
-                                                        0,
-
-                                                        1
-                                                    )
-                                                )
-                                    else
-
-                                        Anchor.CFrame =
-                                            TargetCFrame
-                                    end
-                                end
-
-                                ------------------------------------------------
-                                -- NO LYRIC YET
-                                ------------------------------------------------
-
-                                if
-                                    not State.Loaded
-                                then
-                                    return
-                                end
-
-                                if
-                                    Index
-                                    <=
-                                    0
-                                then
-
-                                    if
-                                        CTX.MusicLyricCurrent
-                                    then
-
-                                        CTX.MusicLyricCurrent.Text =
-                                            "♪"
-                                    end
-
-                                    if
-                                        CTX.MusicLyricGlow
-                                    then
-
-                                        CTX.MusicLyricGlow.Text =
-                                            "♪"
-                                    end
-
-                                    if
-                                        CTX.MusicLyricNext
-                                        and
-                                        Lyrics[1]
-                                    then
-
-                                        CTX.MusicLyricNext.Text =
-                                            tostring(
-                                                Lyrics[1].text
-                                                or
-                                                ""
-                                            )
-                                    end
-
-                                    return
-                                end
-
-                                local Line =
-                                    Lyrics[Index]
-
-                                if not Line then
-                                    return
-                                end
-
-                                local NextLine =
-                                    Lyrics[
-                                        Index + 1
-                                    ]
-
-                                ------------------------------------------------
-                                -- RICH KARAOKE
-                                ------------------------------------------------
-
-                                local RichText =
-                                    CTX.BuildKaraokeText(
-                                        Line,
-                                        Position
-                                    )
-
-                                if
-                                    CTX.MusicLyricCurrent
-                                then
-
-                                    CTX.MusicLyricCurrent.Text =
-                                        RichText
-                                end
-
-                                if
-                                    CTX.MusicLyricGlow
-                                then
-
-                                    CTX.MusicLyricGlow.Text =
-                                        CTX.EscapeLyricRichText(
-                                            Line.text
-                                        )
-                                end
-
-                                ------------------------------------------------
-                                -- TRANSLATION
-                                ------------------------------------------------
-
-                                if
-                                    CTX.MusicLyricTranslation
-                                then
-
-                                    if
-                                        State.ShowTranslation
-                                        and
-                                        Line.translation
-                                        and
-                                        Line.translation
-                                        ~=
-                                        ""
-                                    then
-
-                                        CTX.MusicLyricTranslation.Text =
-                                            tostring(
-                                                Line.translation
-                                            )
-
-                                        CTX.MusicLyricTranslation.Visible =
-                                            true
-
-                                    else
-
-                                        CTX.MusicLyricTranslation.Text =
-                                            ""
-
-                                        CTX.MusicLyricTranslation.Visible =
-                                            false
-                                    end
-                                end
-
-                                ------------------------------------------------
-                                -- NEXT
-                                ------------------------------------------------
-
-                                if
-                                    CTX.MusicLyricNext
-                                then
-
-                                    CTX.MusicLyricNext.Text =
-                                        NextLine
-                                        and
-                                        tostring(
-                                            NextLine.text
-                                            or
-                                            ""
-                                        )
-                                        or
-                                        ""
-                                end
-
-                                ------------------------------------------------
-                                -- ENTER BOUNCE
-                                ------------------------------------------------
-
-                                local SinceChange =
-                                    os.clock()
-                                    -
-                                    (
-                                        State.LastLineChange
-                                        or
-                                        0
-                                    )
-
-                                local EnterScale = 1
-
-                                if
-                                    SinceChange
-                                    <
-                                    0.34
-                                then
-
-                                    local T =
-                                        math.clamp(
-                                            SinceChange
-                                            /
-                                            0.34,
-
-                                            0,
-
-                                            1
-                                        )
-
-                                    EnterScale =
-                                        0.82
-                                        +
-                                        T
-                                        *
-                                        0.18
-                                        +
-                                        math.sin(
-                                            T
-                                            *
-                                            math.pi
-                                        )
-                                        *
-                                        0.10
-                                end
-
-                                ------------------------------------------------
-                                -- LOUDNESS / BEAT
-                                ------------------------------------------------
-
-                                local Loudness =
-                                    Sound
-                                    and
-                                    (
-                                        tonumber(
-                                            Sound.PlaybackLoudness
-                                        )
-                                        or
-                                        0
-                                    )
-                                    or
-                                    0
-
-                                local Beat =
-                                    math.clamp(
-                                        Loudness
-                                        /
-                                        650,
-
-                                        0,
-
-                                        1
-                                    )
-
-                                if
-                                    Sound
-                                    and
-                                    Sound.Playing
-                                    and
-                                    Loudness
-                                    <=
-                                    0
-                                then
-
-                                    Beat =
-                                        (
-                                            math.sin(
-                                                os.clock()
-                                                *
-                                                6.5
-                                            )
-                                            +
-                                            1
-                                        )
-                                        *
-                                        0.025
-                                end
-
-                                if
-                                    CTX.MusicLyricUIScale
-                                then
-
-                                    CTX.MusicLyricUIScale.Scale =
-                                        EnterScale
-                                        *
-                                        (
-                                            1
-                                            +
-                                            Beat
-                                            *
-                                            0.045
-                                        )
-                                end
+-- CAMERA
+------------------------------------------------
+
+local Camera =
+    workspace.CurrentCamera
+
+if not Camera then
+    return
+end
+
+local Distance =
+    State.Distance
+    or
+    10
+
+------------------------------------------------
+-- AUDIO
+------------------------------------------------
+
+local Sound =
+    CTX.MusicSound
+
+local Position =
+    Sound
+    and
+    (
+        tonumber(
+            Sound.TimePosition
+        )
+        or
+        0
+    )
+    or
+    0
+
+------------------------------------------------
+-- LINE
+------------------------------------------------
+
+local Lyrics =
+    State.Lyrics
+
+local Index =
+    CTX.FindActiveLyricLine(
+        Lyrics,
+        Position
+    )
+
+local FirstPerson =
+    CTX.IsCART3RFirstPerson()
+
+if
+    Index
+    ~=
+    State.CurrentIndex
+then
+
+    State.CurrentIndex =
+        Index
+
+    State.LastLineChange =
+        os.clock()
+
+    ------------------------------------------------
+    -- 第一人称保持你原来的换句方式
+    ------------------------------------------------
+
+    if FirstPerson then
+
+        if
+            State.Mode
+            ==
+            "沉浸散布"
+        then
+
+            CTX.UpdateLyricScatter()
+
+        elseif
+            State.Mode
+            ==
+            "世界固定"
+        then
+
+            State.FixedCFrame =
+                Camera.CFrame
+                *
+                CFrame.new(
+                    0,
+                    0,
+                    -Distance
+                )
+        end
+
+    ------------------------------------------------
+    -- 第三人称准备新的环绕位置
+    ------------------------------------------------
+
+    elseif
+        State.Mode
+        ~=
+        "世界固定"
+    then
+
+        State.FixedCFrame =
+            nil
+    end
+end
+
+------------------------------------------------
+-- POSITION
+------------------------------------------------
+
+local TargetCFrame
+
+------------------------------------------------
+-- 世界固定永远尊重玩家选择
+------------------------------------------------
+
+if
+    State.Mode
+    ==
+    "世界固定"
+then
+
+    if
+        not State.FixedCFrame
+    then
+
+        State.FixedCFrame =
+            Camera.CFrame
+            *
+            CFrame.new(
+                0,
+                0,
+                -Distance
+            )
+    end
+
+    TargetCFrame =
+        State.FixedCFrame
+
+------------------------------------------------
+-- 第三人称：角色环绕
+------------------------------------------------
+
+elseif not FirstPerson then
+
+    TargetCFrame =
+        CTX.Get3DLyricOrbitCFrame(
+            DeltaTime,
+            Index
+        )
+
+------------------------------------------------
+-- 第一人称：跟随视角
+------------------------------------------------
+
+elseif
+    State.Mode
+    ==
+    "跟随视角"
+then
+
+    local Float =
+        math.sin(
+            os.clock()
+            *
+            1.45
+        )
+        *
+        0.10
+
+    TargetCFrame =
+        Camera.CFrame
+        *
+        CFrame.new(
+            0,
+            -0.15
+            +
+            Float,
+            -Distance
+        )
+
+------------------------------------------------
+-- 第一人称：沉浸散布
+------------------------------------------------
+
+else
+
+    if
+        not State.FixedCFrame
+    then
+
+        CTX.UpdateLyricScatter()
+    end
+
+    TargetCFrame =
+        State.FixedCFrame
+end
+
+------------------------------------------------
+-- 所有动态模式都平滑移动
+-- 不再切句瞬移
+------------------------------------------------
+
+if TargetCFrame then
+
+    if
+        State.Mode
+        ==
+        "世界固定"
+    then
+
+        Anchor.CFrame =
+            TargetCFrame
+
+    else
+
+        local Speed =
+            FirstPerson
+            and
+            8
+            or
+            5.5
+
+        Anchor.CFrame =
+            Anchor.CFrame:
+                Lerp(
+
+                    TargetCFrame,
+
+                    math.clamp(
+                        DeltaTime
+                        *
+                        Speed,
+
+                        0,
+                        1
+                    )
+                )
+    end
+end
+
+------------------------------------------------
+-- NO LYRIC YET
+------------------------------------------------
+
+if
+    not State.Loaded
+then
+    return
+end
+
+if
+    Index
+    <=
+    0
+then
+
+    if
+        CTX.MusicLyricCurrent
+    then
+
+        CTX.MusicLyricCurrent.Text =
+            "♪"
+    end
+
+    if
+        CTX.MusicLyricGlow
+    then
+
+        CTX.MusicLyricGlow.Text =
+            "♪"
+    end
+
+    if
+        CTX.MusicLyricNext
+        and
+        Lyrics[1]
+    then
+
+        CTX.MusicLyricNext.Text =
+            tostring(
+                Lyrics[1].text
+                or
+                ""
+            )
+    end
+
+    return
+end
+
+local Line =
+    Lyrics[Index]
+
+if not Line then
+    return
+end
+
+local NextLine =
+    Lyrics[
+        Index + 1
+    ]
+
+------------------------------------------------
+-- RICH KARAOKE
+------------------------------------------------
+
+local RichText =
+    CTX.BuildKaraokeText(
+        Line,
+        Position
+    )
+
+if
+    CTX.MusicLyricCurrent
+then
+
+    CTX.MusicLyricCurrent.Text =
+        RichText
+end
+
+if
+    CTX.MusicLyricGlow
+then
+
+    CTX.MusicLyricGlow.Text =
+        CTX.EscapeLyricRichText(
+            Line.text
+        )
+end
+
+------------------------------------------------
+-- TRANSLATION
+------------------------------------------------
+
+if
+    CTX.MusicLyricTranslation
+then
+
+    if
+        State.ShowTranslation
+        and
+        Line.translation
+        and
+        Line.translation
+        ~=
+        ""
+    then
+
+        CTX.MusicLyricTranslation.Text =
+            tostring(
+                Line.translation
+            )
+
+        CTX.MusicLyricTranslation.Visible =
+            true
+
+    else
+
+        CTX.MusicLyricTranslation.Text =
+            ""
+
+        CTX.MusicLyricTranslation.Visible =
+            false
+    end
+end
+
+------------------------------------------------
+-- NEXT
+------------------------------------------------
+
+if
+    CTX.MusicLyricNext
+then
+
+    CTX.MusicLyricNext.Text =
+        NextLine
+        and
+        tostring(
+            NextLine.text
+            or
+            ""
+        )
+        or
+        ""
+end
+
+------------------------------------------------
+-- ENTER Q BOUNCE
+------------------------------------------------
+
+local SinceChange =
+    os.clock()
+    -
+    (
+        State.LastLineChange
+        or
+        0
+    )
+
+local EnterScale = 1
+
+if
+    SinceChange
+    <
+    0.40
+then
+
+    local T =
+        math.clamp(
+            SinceChange
+            /
+            0.40,
+
+            0,
+            1
+        )
+
+    ------------------------------------------------
+    -- 更明显但不生硬的 Q 弹
+    ------------------------------------------------
+
+    EnterScale =
+        0.78
+        +
+        T
+        *
+        0.22
+        +
+        math.sin(
+            T
+            *
+            math.pi
+        )
+        *
+        0.115
+end
+
+------------------------------------------------
+-- 长歌词自动缩放
+------------------------------------------------
+
+local AutoScale =
+    CTX.Get3DLyricAutoScale(
+        Line.text
+    )
+
+------------------------------------------------
+-- 用户设置的总大小
+------------------------------------------------
+
+local UserScale =
+    (
+        State.Scale
+        or
+        100
+    )
+    /
+    100
+
+------------------------------------------------
+-- LOUDNESS / BEAT
+------------------------------------------------
+
+local Loudness =
+    Sound
+    and
+    (
+        tonumber(
+            Sound.PlaybackLoudness
+        )
+        or
+        0
+    )
+    or
+    0
+
+local Beat =
+    math.clamp(
+        Loudness
+        /
+        650,
+
+        0,
+
+        1
+    )
+
+if
+    Sound
+    and
+    Sound.Playing
+    and
+    Loudness
+    <=
+    0
+then
+
+    Beat =
+        (
+            math.sin(
+                os.clock()
+                *
+                6.5
+            )
+            +
+            1
+        )
+        *
+        0.025
+end
+
+------------------------------------------------
+-- 当前唱到的词的 Q 弹
+------------------------------------------------
+
+local WordPulse =
+    math.clamp(
+        State.ActiveWordPulse
+        or
+        0,
+
+        0,
+        1
+    )
+
+------------------------------------------------
+-- 最终缩放
+--
+-- 以前 Beat * 0.045，整句容易抖
+-- 现在节奏最大只放大 2%
+-- 当前字 Q 弹额外最多 3.5%
+------------------------------------------------
+
+if
+    CTX.MusicLyricUIScale
+then
+
+    CTX.MusicLyricUIScale.Scale =
+        UserScale
+        *
+        AutoScale
+        *
+        EnterScale
+        *
+        (
+            1
+            +
+            Beat
+            *
+            0.020
+            +
+            WordPulse
+            *
+            0.035
+        )
+end
 
                                 ------------------------------------------------
                                 -- CART3R CRIMSON GLOW
@@ -36484,6 +40309,663 @@ CART3R_Module(
             return Result
         end
 
+--------------------------------------------------------
+        -- CUSTOM EDO USERS
+        --------------------------------------------------------
+
+        CTX.EdoCustomUsers =
+            CTX.EdoCustomUsers
+            or
+            {
+                "",
+                "",
+                "",
+                "",
+            }
+
+        local function GetEdoUserFromName(
+            Username
+        )
+
+            Username =
+                tostring(
+                    Username
+                    or
+                    ""
+                ):
+                    match(
+                        "^%s*(.-)%s*$"
+                    )
+
+            if Username == "" then
+                return nil
+            end
+
+            local UserId
+
+            local Success =
+                pcall(
+                    function()
+
+                        UserId =
+                            Players:
+                                GetUserIdFromNameAsync(
+                                    Username
+                                )
+                    end
+                )
+
+            if
+                not Success
+                or
+                not UserId
+            then
+
+                return nil
+            end
+
+            local RealUsername =
+                Username
+
+            pcall(
+                function()
+
+                    RealUsername =
+                        Players:
+                            GetNameFromUserIdAsync(
+                                UserId
+                            )
+                end
+            )
+
+            return {
+                UserId =
+                    UserId,
+
+                Username =
+                    RealUsername,
+
+                DisplayName =
+                    RealUsername,
+            }
+        end
+
+
+        --------------------------------------------------------
+        -- 4 个槽位：
+        -- 有用户名就使用指定玩家
+        -- 空着就随机好友补位
+        --------------------------------------------------------
+
+        local function GetEdoTargets()
+
+            local Result = {}
+            local Used = {}
+
+            ----------------------------------------------------
+            -- 优先读取 4 个指定用户名
+            ----------------------------------------------------
+
+            for Slot = 1, 4 do
+
+                local Username =
+                    CTX.EdoCustomUsers[
+                        Slot
+                    ]
+
+                if
+                    Username
+                    and
+                    tostring(
+                        Username
+                    ):
+                        match("%S")
+                then
+
+                    local User =
+                        GetEdoUserFromName(
+                            Username
+                        )
+
+                    if
+                        User
+                        and
+                        not Used[
+                            User.UserId
+                        ]
+                    then
+
+                        Used[
+                            User.UserId
+                        ] =
+                            true
+
+                        Result[
+                            #Result + 1
+                        ] =
+                            User
+
+                    else
+
+                        CTX.Notify(
+                            "秽土转生",
+                            "第 "
+                            ..
+                            tostring(Slot)
+                            ..
+                            " 个用户名无效或重复："
+                            ..
+                            tostring(
+                                Username
+                            ),
+                            "triangle-alert",
+                            4
+                        )
+                    end
+                end
+            end
+
+            ----------------------------------------------------
+            -- 不足 4 个就继续随机好友补满
+            ----------------------------------------------------
+
+            if #Result < 4 then
+
+                local RandomFriends =
+                    GetRandomFriends()
+
+                for _,
+                    Friend
+                in ipairs(
+                    RandomFriends
+                )
+                do
+
+                    if
+                        #Result >= 4
+                    then
+                        break
+                    end
+
+                    if
+                        Friend.UserId
+                        and
+                        not Used[
+                            Friend.UserId
+                        ]
+                    then
+
+                        Used[
+                            Friend.UserId
+                        ] =
+                            true
+
+                        Result[
+                            #Result + 1
+                        ] =
+                            Friend
+                    end
+                end
+            end
+
+            return Result
+        end
+
+
+        --------------------------------------------------------
+        -- EDO WANDER
+        -- 出棺后在施术者四周随机游荡
+        --------------------------------------------------------
+
+        local function StartEdoWander(
+            Data,
+            Slot,
+            Generation
+        )
+
+            local Avatar =
+                Data.Character
+
+            if
+                not Avatar
+                or
+                not Avatar.Parent
+            then
+                return
+            end
+
+            local Humanoid =
+                Avatar:
+                    FindFirstChildOfClass(
+                        "Humanoid"
+                    )
+
+            local HRP =
+                Avatar:
+                    FindFirstChild(
+                        "HumanoidRootPart"
+                    )
+
+            if
+                not Humanoid
+                or
+                not HRP
+            then
+                return
+            end
+
+            ----------------------------------------------------
+            -- 游荡期间继续保持 Root 锚定
+            -- 用 TweenModel 移动，避免客户端 NPC 寻路失控
+            ----------------------------------------------------
+
+            HRP.Anchored =
+                true
+
+            Humanoid.AutoRotate =
+                false
+
+            local Animator =
+                Humanoid:
+                    FindFirstChildOfClass(
+                        "Animator"
+                    )
+
+            if not Animator then
+
+                Animator =
+                    Instance.new(
+                        "Animator"
+                    )
+
+                Animator.Parent =
+                    Humanoid
+            end
+
+            ----------------------------------------------------
+            -- 加载行走动画
+            ----------------------------------------------------
+
+            local WalkAnimation =
+                Instance.new(
+                    "Animation"
+                )
+
+            if
+                IsR6Character(
+                    Avatar
+                )
+            then
+
+                WalkAnimation.AnimationId =
+                    R6_WALK
+            else
+
+                WalkAnimation.AnimationId =
+                    R15_WALK
+            end
+
+            local WalkTrack
+
+            pcall(
+                function()
+
+                    WalkTrack =
+                        Animator:
+                            LoadAnimation(
+                                WalkAnimation
+                            )
+
+                    WalkTrack.Looped =
+                        true
+
+                    WalkTrack.Priority =
+                        Enum.AnimationPriority.Movement
+                end
+            )
+
+            ----------------------------------------------------
+            -- 获取角色脚底高度
+            ----------------------------------------------------
+
+            local function GetBottomOffset()
+
+                local BoundingCF,
+                    BoundingSize =
+                    Avatar:
+                        GetBoundingBox()
+
+                local Pivot =
+                    Avatar:
+                        GetPivot()
+
+                return
+                    math.clamp(
+                        Pivot.Position.Y
+                        -
+                        (
+                            BoundingCF.Position.Y
+                            -
+                            BoundingSize.Y
+                            /
+                            2
+                        ),
+
+                        1.5,
+                        8
+                    )
+            end
+
+            ----------------------------------------------------
+            -- 不同槽位稍微错开初始角度
+            ----------------------------------------------------
+
+            local Angle =
+                math.rad(
+                    (
+                        Slot - 1
+                    )
+                    *
+                    90
+                )
+
+            task.spawn(
+                function()
+
+                    while
+                        CTX.EdoTenseiState.Active
+                        and
+                        CTX.EdoTenseiState.Generation
+                        ==
+                        Generation
+                        and
+                        Avatar.Parent
+                    do
+
+                        local MyCharacter =
+                            LocalPlayer.Character
+
+                        local MyRoot =
+                            MyCharacter
+                            and
+                            MyCharacter:
+                                FindFirstChild(
+                                    "HumanoidRootPart"
+                                )
+
+                        if not MyRoot then
+
+                            task.wait(
+                                0.5
+                            )
+
+                            continue
+                        end
+
+                        ------------------------------------------------
+                        -- 随机改变环绕方向
+                        ------------------------------------------------
+
+                        Angle +=
+                            math.rad(
+                                math.random(
+                                    -75,
+                                    75
+                                )
+                            )
+
+                        local Radius =
+                            math.random(
+                                65,
+                                125
+                            )
+                            /
+                            10
+
+                        local Offset =
+                            Vector3.new(
+
+                                math.cos(
+                                    Angle
+                                )
+                                *
+                                Radius,
+
+                                0,
+
+                                math.sin(
+                                    Angle
+                                )
+                                *
+                                Radius
+                            )
+
+                        local TargetPosition =
+                            MyRoot.Position
+                            +
+                            Offset
+
+                        ------------------------------------------------
+                        -- 找地面
+                        ------------------------------------------------
+
+                        local Params =
+                            RaycastParams.new()
+
+                        Params.FilterType =
+                            Enum.RaycastFilterType.Exclude
+
+                        Params.FilterDescendantsInstances = {
+                            Avatar,
+                            MyCharacter,
+                            CTX.EdoTenseiState.Folder,
+                        }
+
+                        local Hit =
+                            workspace:
+                                Raycast(
+
+                                    TargetPosition
+                                    +
+                                    Vector3.new(
+                                        0,
+                                        18,
+                                        0
+                                    ),
+
+                                    Vector3.new(
+                                        0,
+                                        -70,
+                                        0
+                                    ),
+
+                                    Params
+                                )
+
+                        if Hit then
+
+                            TargetPosition =
+                                Vector3.new(
+
+                                    TargetPosition.X,
+
+                                    Hit.Position.Y
+                                    +
+                                    GetBottomOffset()
+                                    +
+                                    0.12,
+
+                                    TargetPosition.Z
+                                )
+                        else
+
+                            TargetPosition =
+                                Vector3.new(
+
+                                    TargetPosition.X,
+
+                                    HRP.Position.Y,
+
+                                    TargetPosition.Z
+                                )
+                        end
+
+                        ------------------------------------------------
+                        -- 朝移动方向
+                        ------------------------------------------------
+
+                        local Current =
+                            Avatar:
+                                GetPivot().Position
+
+                        local FlatDirection =
+                            Vector3.new(
+
+                                TargetPosition.X
+                                -
+                                Current.X,
+
+                                0,
+
+                                TargetPosition.Z
+                                -
+                                Current.Z
+                            )
+
+                        if
+                            FlatDirection.Magnitude
+                            <
+                            0.3
+                        then
+
+                            task.wait(
+                                0.4
+                            )
+
+                            continue
+                        end
+
+                        local TargetCF =
+                            CFrame.lookAt(
+
+                                TargetPosition,
+
+                                TargetPosition
+                                +
+                                FlatDirection.Unit
+                            )
+
+                        ------------------------------------------------
+                        -- 开始走
+                        ------------------------------------------------
+
+                        if WalkTrack then
+
+                            pcall(
+                                function()
+
+                                    WalkTrack:
+                                        Play(
+                                            0.18
+                                        )
+                                end
+                            )
+                        end
+
+                        local Distance =
+                            (
+                                TargetPosition
+                                -
+                                Current
+                            ).Magnitude
+
+                        local Duration =
+                            math.clamp(
+
+                                Distance
+                                /
+                                5.5,
+
+                                0.8,
+                                3.0
+                            )
+
+                        local Tween =
+                            TweenModel(
+
+                                Avatar,
+
+                                TargetCF,
+
+                                Duration,
+
+                                Enum.EasingStyle.Linear,
+
+                                Enum.EasingDirection.Out
+                            )
+
+                        if Tween then
+
+                            Tween.Completed:
+                                Wait()
+
+                        else
+
+                            task.wait(
+                                Duration
+                            )
+                        end
+
+                        ------------------------------------------------
+                        -- 到地方停一下
+                        ------------------------------------------------
+
+                        if WalkTrack then
+
+                            pcall(
+                                function()
+
+                                    WalkTrack:
+                                        Stop(
+                                            0.18
+                                        )
+                                end
+                            )
+                        end
+
+                        PlayRandomIdle(
+                            Avatar
+                        )
+
+                        task.wait(
+                            math.random(
+                                8,
+                                24
+                            )
+                            /
+                            10
+                        )
+                    end
+
+                    if WalkTrack then
+
+                        pcall(
+                            function()
+
+                                WalkTrack:
+                                    Stop(
+                                        0.1
+                                    )
+                            end
+                        )
+                    end
+
+                    WalkAnimation:
+                        Destroy()
+                end
+            )
+        end
+
         --------------------------------------------------------
         -- CREATE FRIEND AVATAR
         --------------------------------------------------------
@@ -39538,7 +44020,7 @@ if R6 then
                 )
 
                 local Friends =
-                    GetRandomFriends()
+                    GetEdoTargets()
 
                 if #Friends == 0 then
 
@@ -40543,6 +45025,13 @@ EdoCoffinCameraShake()
                                 WalkOut(
                                     Data
                                 )
+                                
+                                StartEdoWander(
+                                    Data,
+                                    Index,
+                                    MyGeneration
+                                )
+                                
                             end
                         )
                     end
@@ -40612,6 +45101,126 @@ EdoCoffinCameraShake()
                     IconName =
                         "users",
                 })
+
+EntertainmentLeft:
+            AddInput(
+                "EdoUsername1",
+
+                {
+                    Text =
+                        "秽土玩家 1",
+
+                    Placeholder =
+                        "输入 Roblox 用户名",
+
+                    Default =
+                        "",
+
+                    Finished =
+                        false,
+
+                    Callback =
+                        function(Value)
+
+                            CTX.EdoCustomUsers[1] =
+                                tostring(
+                                    Value
+                                    or
+                                    ""
+                                )
+                        end,
+                }
+            )
+
+        EntertainmentLeft:
+            AddInput(
+                "EdoUsername2",
+
+                {
+                    Text =
+                        "秽土玩家 2",
+
+                    Placeholder =
+                        "输入 Roblox 用户名",
+
+                    Default =
+                        "",
+
+                    Finished =
+                        false,
+
+                    Callback =
+                        function(Value)
+
+                            CTX.EdoCustomUsers[2] =
+                                tostring(
+                                    Value
+                                    or
+                                    ""
+                                )
+                        end,
+                }
+            )
+
+        EntertainmentLeft:
+            AddInput(
+                "EdoUsername3",
+
+                {
+                    Text =
+                        "秽土玩家 3",
+
+                    Placeholder =
+                        "输入 Roblox 用户名",
+
+                    Default =
+                        "",
+
+                    Finished =
+                        false,
+
+                    Callback =
+                        function(Value)
+
+                            CTX.EdoCustomUsers[3] =
+                                tostring(
+                                    Value
+                                    or
+                                    ""
+                                )
+                        end,
+                }
+            )
+
+        EntertainmentLeft:
+            AddInput(
+                "EdoUsername4",
+
+                {
+                    Text =
+                        "秽土玩家 4",
+
+                    Placeholder =
+                        "输入 Roblox 用户名",
+
+                    Default =
+                        "",
+
+                    Finished =
+                        false,
+
+                    Callback =
+                        function(Value)
+
+                            CTX.EdoCustomUsers[4] =
+                                tostring(
+                                    Value
+                                    or
+                                    ""
+                                )
+                        end,
+                }
+            )
 
         --------------------------------------------------------
         -- SUMMON BUTTON
