@@ -23439,8 +23439,11 @@ CTX.MusicGDAPI =
     "https://music-api.gdstudio.xyz/api.php"
 
 CTX.MusicGDCache = {}
+CTX.MusicGDPlayableCache = {}
+
 CTX.MusicGDLastRequestAt = 0
 CTX.MusicGDBlockedUntil = 0
+CTX.MusicGDFailureCount = 0
 
 --------------------------------------------------------
 -- 网易云账号
@@ -23933,6 +23936,10 @@ CTX.MusicGDRequest =
                 "&"
             )
 
+        ------------------------------------------------
+        -- API 返回缓存
+        ------------------------------------------------
+
         local Cached =
             CTX.MusicGDCache[
                 URL
@@ -23950,21 +23957,41 @@ CTX.MusicGDRequest =
                 Cached.data
         end
 
-        if
-            os.clock()
-            <
+        ------------------------------------------------
+        -- 冷却保护
+        ------------------------------------------------
+
+        local Remaining =
             (
                 CTX.MusicGDBlockedUntil
                 or
                 0
             )
-        then
+            -
+            os.clock()
+
+        if Remaining > 0 then
 
             error(
-                "GD Studio 正在冷却",
+                "GD Studio 正在冷却，请 "
+                ..
+                tostring(
+                    math.max(
+                        1,
+                        math.ceil(
+                            Remaining
+                        )
+                    )
+                )
+                ..
+                " 秒后再试",
                 0
             )
         end
+
+        ------------------------------------------------
+        -- 请求节流
+        ------------------------------------------------
 
         local Delay =
             os.clock()
@@ -23975,10 +24002,10 @@ CTX.MusicGDRequest =
                 0
             )
 
-        if Delay < 0.3 then
+        if Delay < 0.8 then
 
             task.wait(
-                0.3
+                0.8
                 -
                 Delay
             )
@@ -23991,6 +24018,12 @@ CTX.MusicGDRequest =
             CTX.GetExecutorRequest()
 
         local Body
+        local Status
+        local ResponseHeaders
+
+        ------------------------------------------------
+        -- Executor Request
+        ------------------------------------------------
 
         if
             type(Request)
@@ -24024,22 +24057,117 @@ CTX.MusicGDRequest =
                     }
                 )
 
-            local Status =
+            if
                 Success
                 and
                 type(Response)
                 ==
                 "table"
-                and
-                tonumber(
-                    Response.StatusCode
+            then
+
+                Status =
+                    tonumber(
+                        Response.StatusCode
+                        or
+                        Response.Status
+                    )
+
+                Body =
+                    Response.Body
                     or
-                    Response.Status
+                    Response.body
+
+                ResponseHeaders =
+                    Response.Headers
+                    or
+                    Response.headers
+            end
+
+            ------------------------------------------------
+            -- GD 明确返回限流
+            ------------------------------------------------
+
+            if Status == 429 then
+
+                CTX.MusicGDFailureCount =
+                    math.min(
+                        (
+                            CTX.MusicGDFailureCount
+                            or
+                            0
+                        )
+                        +
+                        1,
+                        6
+                    )
+
+                local RetryAfter =
+                    ResponseHeaders
+                    and
+                    tonumber(
+                        ResponseHeaders[
+                            "Retry-After"
+                        ]
+                        or
+                        ResponseHeaders[
+                            "retry-after"
+                        ]
+                    )
+
+                local Backoff =
+                    math.min(
+                        300,
+
+                        30
+                        *
+                        (
+                            2
+                            ^
+                            (
+                                CTX.MusicGDFailureCount
+                                -
+                                1
+                            )
+                        )
+                    )
+
+                if
+                    RetryAfter
+                    and
+                    RetryAfter > Backoff
+                then
+
+                    Backoff =
+                        math.min(
+                            RetryAfter,
+                            300
+                        )
+                end
+
+                CTX.MusicGDBlockedUntil =
+                    os.clock()
+                    +
+                    Backoff
+
+                error(
+                    "GD Studio 请求过多，已自动冷却 "
+                    ..
+                    tostring(
+                        math.ceil(
+                            Backoff
+                        )
+                    )
+                    ..
+                    " 秒",
+                    0
                 )
+            end
+
+            ------------------------------------------------
+            -- GD / Cloudflare 服务异常
+            ------------------------------------------------
 
             if
-                Status == 429
-                or
                 Status == 503
                 or
                 Status == 521
@@ -24049,31 +24177,125 @@ CTX.MusicGDRequest =
                 Status == 524
             then
 
+                CTX.MusicGDFailureCount =
+                    math.min(
+                        (
+                            CTX.MusicGDFailureCount
+                            or
+                            0
+                        )
+                        +
+                        1,
+                        5
+                    )
+
+                local Backoff =
+                    math.min(
+                        180,
+
+                        20
+                        *
+                        (
+                            2
+                            ^
+                            (
+                                CTX.MusicGDFailureCount
+                                -
+                                1
+                            )
+                        )
+                    )
+
                 CTX.MusicGDBlockedUntil =
                     os.clock()
                     +
-                    10
+                    Backoff
 
                 error(
-                    "GD Studio 暂时限流 HTTP "
+                    "GD Studio 服务暂时不可用 HTTP "
+                    ..
+                    tostring(Status)
+                    ..
+                    "，"
+                    ..
+                    tostring(
+                        math.ceil(
+                            Backoff
+                        )
+                    )
+                    ..
+                    " 秒后自动恢复尝试",
+                    0
+                )
+            end
+
+            ------------------------------------------------
+            -- 其他明确 HTTP 错误
+            ------------------------------------------------
+
+            if
+                Status
+                and
+                (
+                    Status < 200
+                    or
+                    Status >= 300
+                )
+            then
+
+                error(
+                    "GD Studio HTTP "
                     ..
                     tostring(Status),
                     0
                 )
             end
+        end
+
+        ------------------------------------------------
+        -- Request 不可用时才使用 HttpGet
+        -- 避免一次播放重复打两次 API
+        ------------------------------------------------
+
+        if
+            (
+                type(Body)
+                ~=
+                "string"
+                or
+                Body == ""
+            )
+            and
+            not Status
+        then
+
+            local Success,
+                Result =
+                pcall(
+                    function()
+
+                        return
+                            game:
+                                HttpGet(
+                                    URL
+                                )
+                    end
+                )
 
             if
                 Success
                 and
-                type(Response)
+                type(Result)
                 ==
-                "table"
+                "string"
+                and
+                Result
+                ~=
+                ""
             then
 
                 Body =
-                    Response.Body
-                    or
-                    Response.body
+                    Result
             end
         end
 
@@ -24085,12 +24307,15 @@ CTX.MusicGDRequest =
             Body == ""
         then
 
-            Body =
-                game:
-                    HttpGet(
-                        URL
-                    )
+            error(
+                "GD Studio 请求失败",
+                0
+            )
         end
+
+        ------------------------------------------------
+        -- JSON
+        ------------------------------------------------
 
         local Success,
             Data =
@@ -24102,7 +24327,6 @@ CTX.MusicGDRequest =
                             JSONDecode(
                                 Body
                             )
-
                 end
             )
 
@@ -24120,6 +24344,17 @@ CTX.MusicGDRequest =
             )
         end
 
+        ------------------------------------------------
+        -- 成功以后解除失败累计
+        ------------------------------------------------
+
+        CTX.MusicGDFailureCount =
+            0
+
+        ------------------------------------------------
+        -- 普通 API 结果缓存一分钟
+        ------------------------------------------------
+
         CTX.MusicGDCache[
             URL
         ] = {
@@ -24130,7 +24365,7 @@ CTX.MusicGDRequest =
             expires =
                 os.clock()
                 +
-                15,
+                60,
         }
 
         return Data
@@ -24658,6 +24893,67 @@ CTX.GetGDPlayableEntry =
                 128,
         }
 
+        local Bitrate =
+            BR[Quality]
+            or
+            320
+
+        local Source =
+            tostring(
+                Result.source
+                or
+                "netease"
+            )
+
+        local ID =
+            tostring(
+                Result.id
+                or
+                ""
+            )
+
+        ------------------------------------------------
+        -- 单曲播放地址缓存
+        ------------------------------------------------
+
+        local CacheKey =
+            Source
+            ..
+            ":"
+            ..
+            ID
+            ..
+            ":"
+            ..
+            tostring(
+                Bitrate
+            )
+
+        local Cached =
+            CTX.MusicGDPlayableCache[
+                CacheKey
+            ]
+
+        if
+            Cached
+            and
+            Cached.expires
+            >
+            os.clock()
+            and
+            Cached.entry
+            and
+            Cached.entry.url
+        then
+
+            return
+                Cached.entry
+        end
+
+        ------------------------------------------------
+        -- 真正解析
+        ------------------------------------------------
+
         local Data =
             CTX.MusicGDRequest({
 
@@ -24665,17 +24961,13 @@ CTX.GetGDPlayableEntry =
                     "url",
 
                 source =
-                    Result.source
-                    or
-                    "netease",
+                    Source,
 
                 id =
-                    Result.id,
+                    ID,
 
                 br =
-                    BR[Quality]
-                    or
-                    320,
+                    Bitrate,
             })
 
         if
@@ -24693,7 +24985,7 @@ CTX.GetGDPlayableEntry =
                 )
         then
 
-            return {
+            local Entry = {
 
                 url =
                     Data.url,
@@ -24705,13 +24997,30 @@ CTX.GetGDPlayableEntry =
                     "GD "
                     ..
                     tostring(
-                        BR[Quality]
-                        or
-                        320
+                        Bitrate
                     )
                     ..
                     "K",
             }
+
+            ------------------------------------------------
+            -- 成功播放地址缓存 3 分钟
+            ------------------------------------------------
+
+            CTX.MusicGDPlayableCache[
+                CacheKey
+            ] = {
+
+                entry =
+                    Entry,
+
+                expires =
+                    os.clock()
+                    +
+                    180,
+            }
+
+            return Entry
         end
 
         return nil
