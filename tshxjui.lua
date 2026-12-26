@@ -2552,7 +2552,8 @@ end
 
             --------------------------------------------------------
 -- 等 Loading 完全消失以后
--- 再显示主 UI
+-- 主 UI 保持最小化
+-- 播放忍战带土式神威出场
 --------------------------------------------------------
 
 task.delay(
@@ -2576,151 +2577,33 @@ task.delay(
 
 
         ------------------------------------------------
-        -- 获取主窗口
+        -- 主 UI 不自动打开
+        -- 保持最小化小球
         ------------------------------------------------
 
-        local Window =
+        if
             CTX.Window
-
-        if
-            not Window
-            or
-            not Window.MainFrame
-        then
-            return
-        end
-
-
-        local MainFrame =
-            Window.MainFrame
-
-
-        ------------------------------------------------
-        -- 到这里才显示主 UI
-        ------------------------------------------------
-
-        Window:
-    Toggle()
-
-
-        ------------------------------------------------
-        -- 找已经存在的打开动画 UIScale
-        ------------------------------------------------
-
-        local OpenScale =
-            MainFrame:
-                FindFirstChild(
-                    "CART3R_BOOT_OPEN_SCALE"
-                )
-
-
-        ------------------------------------------------
-        -- 没有就创建
-        ------------------------------------------------
-
-        if
-            not OpenScale
-            or
-            not OpenScale:IsA(
-                "UIScale"
-            )
+            and
+            CTX.Window.MainFrame
         then
 
-            if OpenScale then
-                OpenScale:
-                    Destroy()
-            end
-
-
-            OpenScale =
-                Instance.new(
-                    "UIScale"
-                )
-
-            OpenScale.Name =
-                "CART3R_BOOT_OPEN_SCALE"
-
-            OpenScale.Parent =
-                MainFrame
+            CTX.Window.MainFrame.Visible =
+                false
         end
 
 
         ------------------------------------------------
-        -- 初始缩小
+        -- 播放神威空间出场
         ------------------------------------------------
 
-        OpenScale.Scale =
-            0.80
+        if
+            CTX.PlayKamuiEntrance
+        then
 
-
-        ------------------------------------------------
-        -- 第一段：弹大
-        ------------------------------------------------
-
-        local OpenTween =
-            CTX.TweenService:
-                Create(
-                    OpenScale,
-
-                    TweenInfo.new(
-                        0.32,
-                        Enum.EasingStyle.Back,
-                        Enum.EasingDirection.Out
-                    ),
-
-                    {
-                        Scale =
-                            1.055
-                    }
-                )
-
-
-        ------------------------------------------------
-        -- 第二段：回弹
-        ------------------------------------------------
-
-        local SettleTween =
-            CTX.TweenService:
-                Create(
-                    OpenScale,
-
-                    TweenInfo.new(
-                        0.14,
-                        Enum.EasingStyle.Quad,
-                        Enum.EasingDirection.Out
-                    ),
-
-                    {
-                        Scale =
-                            1
-                    }
-                )
-
-
-        ------------------------------------------------
-        -- 播放
-        ------------------------------------------------
-
-        OpenTween:
-            Play()
-
-
-        OpenTween.Completed:
-            Once(
-                function()
-
-                    if
-                        OpenScale
-                        and
-                        OpenScale.Parent
-                    then
-
-                        SettleTween:
-                            Play()
-                    end
-
-                end
+            task.spawn(
+                CTX.PlayKamuiEntrance
             )
+        end
 
     end
 )
@@ -3349,6 +3232,3225 @@ task.delay(
             "CRIMSON CORE INITIALIZING",
             "正在建立 CART3R 核心界面"
         )
+
+    end
+)
+
+--============================================================
+-- NINJA LEGEND IMAGE
+--============================================================
+
+CART3R_Module(
+    "NINJA LEGEND IMAGE",
+
+    function()
+
+        local Folder =
+            "CART3R"
+
+
+        local FilePath =
+            Folder
+            ..
+            "/ninja_legend.png"
+
+
+        local ImageURL =
+            "https://raw.githubusercontent.com/sjskxkxdn/mushi/main/retouch_2026122615205572.png"
+
+
+        --------------------------------------------------------
+        -- 创建缓存文件夹
+        --------------------------------------------------------
+
+        if
+            makefolder
+            and
+            isfolder
+            and
+            not isfolder(
+                Folder
+            )
+        then
+
+            pcall(
+                makefolder,
+                Folder
+            )
+        end
+
+
+        --------------------------------------------------------
+        -- 第一次运行自动下载
+        --------------------------------------------------------
+
+        if
+            writefile
+            and
+            isfile
+            and
+            not isfile(
+                FilePath
+            )
+        then
+
+            local Success,
+                Data =
+                pcall(
+                    function()
+
+                        return
+                            game:
+                                HttpGet(
+                                    ImageURL
+                                )
+                    end
+                )
+
+
+            if
+                Success
+                and
+                type(
+                    Data
+                )
+                ==
+                "string"
+                and
+                #Data
+                >
+                1000
+            then
+
+                pcall(
+                    writefile,
+                    FilePath,
+                    Data
+                )
+            end
+        end
+
+
+        --------------------------------------------------------
+        -- 转成本地图片资产
+        --------------------------------------------------------
+
+        if
+            getcustomasset
+            and
+            isfile
+            and
+            isfile(
+                FilePath
+            )
+        then
+
+            local Success,
+                Asset =
+                pcall(
+                    getcustomasset,
+                    FilePath
+                )
+
+
+            if
+                Success
+                and
+                Asset
+            then
+
+                CTX.NINJA_LEGEND_IMAGE =
+                    Asset
+            end
+        end
+
+    end
+)
+
+--============================================================
+-- NINJA WAR OBITO KAMUI ENTRANCE
+--============================================================
+
+CART3R_Module(
+    "NINJA WAR OBITO KAMUI ENTRANCE",
+
+    function()
+
+        CTX.PlayKamuiEntrance =
+            function()
+
+                --------------------------------------------------------
+                -- PLAYER
+                --------------------------------------------------------
+
+                local Player =
+                    CTX.LocalPlayer
+
+
+                if not Player then
+                    return
+                end
+
+
+                local Character =
+                    Player.Character
+                    or
+                    Player.CharacterAdded:
+                        Wait()
+
+
+                local Humanoid =
+                    Character:
+                        FindFirstChildOfClass(
+                            "Humanoid"
+                        )
+
+
+                local Root =
+                    Character:
+                        FindFirstChild(
+                            "HumanoidRootPart"
+                        )
+
+
+                local Head =
+                    Character:
+                        FindFirstChild(
+                            "Head"
+                        )
+
+
+                if
+                    not Humanoid
+                    or
+                    not Root
+                    or
+                    not Head
+                then
+                    return
+                end
+
+
+                --------------------------------------------------------
+                -- 防止重复播放
+                --------------------------------------------------------
+
+                if
+                    Character:
+                        FindFirstChild(
+                            "CART3R_KAMUI_ENTRANCE"
+                        )
+                then
+                    return
+                end
+
+
+                local Marker =
+                    Instance.new(
+                        "BoolValue"
+                    )
+
+                Marker.Name =
+                    "CART3R_KAMUI_ENTRANCE"
+
+                Marker.Parent =
+                    Character
+
+
+                --------------------------------------------------------
+                -- CAMERA
+                --------------------------------------------------------
+
+                local Camera =
+                    workspace.CurrentCamera
+
+
+                if not Camera then
+
+                    Marker:
+                        Destroy()
+
+                    return
+                end
+
+
+                --------------------------------------------------------
+                -- 保存角色状态
+                --------------------------------------------------------
+
+                local OriginalRootCFrame =
+                    Root.CFrame
+
+
+                local OriginalAnchored =
+                    Root.Anchored
+
+
+                local OriginalWalkSpeed =
+                    Humanoid.WalkSpeed
+
+
+                local OriginalAutoRotate =
+                    Humanoid.AutoRotate
+
+
+                local OriginalJumpPower =
+                    Humanoid.JumpPower
+
+
+                local OriginalJumpHeight =
+                    Humanoid.JumpHeight
+
+
+                --------------------------------------------------------
+                -- 保存相机状态
+                --------------------------------------------------------
+
+                local OriginalCameraType =
+                    Camera.CameraType
+
+
+                local OriginalCameraSubject =
+                    Camera.CameraSubject
+
+
+                local OriginalCameraCFrame =
+                    Camera.CFrame
+
+
+                local OriginalFOV =
+                    Camera.FieldOfView
+
+
+                --------------------------------------------------------
+                -- 冻结人物
+                --------------------------------------------------------
+
+                Root.Anchored =
+                    true
+
+
+                Humanoid.WalkSpeed =
+                    0
+
+
+                Humanoid.JumpPower =
+                    0
+
+
+                Humanoid.JumpHeight =
+                    0
+
+
+                Humanoid.AutoRotate =
+                    false
+
+
+                --------------------------------------------------------
+                -- 停止当前人物动画
+                --------------------------------------------------------
+
+                local Animator =
+                    Humanoid:
+                        FindFirstChildOfClass(
+                            "Animator"
+                        )
+
+
+                if Animator then
+
+                    pcall(
+                        function()
+
+                            for _, Track in ipairs(
+                                Animator:
+                                    GetPlayingAnimationTracks()
+                            ) do
+
+                                Track:
+                                    Stop(
+                                        0.18
+                                    )
+                            end
+
+                        end
+                    )
+                end
+
+
+                --------------------------------------------------------
+                -- 保存身体透明度
+                --------------------------------------------------------
+
+                local SavedParts =
+                    {}
+
+
+                local RevealParts =
+                    {}
+
+
+                local SavedDecals =
+                    {}
+
+
+                for _, Object in ipairs(
+                    Character:
+                        GetDescendants()
+                ) do
+
+                    if
+                        Object:IsA(
+                            "BasePart"
+                        )
+                    then
+
+                        SavedParts[
+                            Object
+                        ] =
+                            Object.LocalTransparencyModifier
+
+
+                        Object.LocalTransparencyModifier =
+                            1
+
+
+                        table.insert(
+                            RevealParts,
+                            Object
+                        )
+
+
+                    elseif
+                        Object:IsA(
+                            "Decal"
+                        )
+                    then
+
+                        SavedDecals[
+                            Object
+                        ] =
+                            Object.Transparency
+
+
+                        Object.Transparency =
+                            1
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 从高到低排序
+                -- 让头、肩、身体、腿依次出现
+                --------------------------------------------------------
+
+                table.sort(
+                    RevealParts,
+
+                    function(
+                        A,
+                        B
+                    )
+
+                        return
+                            A.Position.Y
+                            >
+                            B.Position.Y
+                    end
+                )
+
+
+                --------------------------------------------------------
+                -- 保存 Motor6D
+                --------------------------------------------------------
+
+                local SavedMotors =
+                    {}
+
+
+                local function SaveMotor(
+                    Name
+                )
+
+                    local Motor =
+                        Character:
+                            FindFirstChild(
+                                Name,
+                                true
+                            )
+
+
+                    if
+                        Motor
+                        and
+                        Motor:IsA(
+                            "Motor6D"
+                        )
+                    then
+
+                        SavedMotors[
+                            Motor
+                        ] =
+                            Motor.Transform
+
+
+                        return Motor
+                    end
+                end
+
+
+                local Neck =
+                    SaveMotor(
+                        "Neck"
+                    )
+
+
+                local RootJoint =
+                    SaveMotor(
+                        "RootJoint"
+                    )
+                    or
+                    SaveMotor(
+                        "Root"
+                    )
+
+
+                local Waist =
+                    SaveMotor(
+                        "Waist"
+                    )
+
+
+                local RightShoulder =
+                    SaveMotor(
+                        "Right Shoulder"
+                    )
+                    or
+                    SaveMotor(
+                        "RightShoulder"
+                    )
+
+
+                local LeftShoulder =
+                    SaveMotor(
+                        "Left Shoulder"
+                    )
+                    or
+                    SaveMotor(
+                        "LeftShoulder"
+                    )
+
+
+                --------------------------------------------------------
+                -- 登场初始姿态
+                --------------------------------------------------------
+
+                if Neck then
+
+                    Neck.Transform =
+                        CFrame.Angles(
+                            math.rad(
+                                -18
+                            ),
+                            math.rad(
+                                -7
+                            ),
+                            math.rad(
+                                2
+                            )
+                        )
+                end
+
+
+                if RootJoint then
+
+                    RootJoint.Transform =
+                        CFrame.Angles(
+                            math.rad(
+                                6
+                            ),
+                            math.rad(
+                                -8
+                            ),
+                            math.rad(
+                                1
+                            )
+                        )
+                end
+
+
+                if Waist then
+
+                    Waist.Transform =
+                        CFrame.Angles(
+                            math.rad(
+                                5
+                            ),
+                            math.rad(
+                                -6
+                            ),
+                            0
+                        )
+                end
+
+
+                if RightShoulder then
+
+                    RightShoulder.Transform =
+                        CFrame.Angles(
+                            math.rad(
+                                7
+                            ),
+                            0,
+                            math.rad(
+                                11
+                            )
+                        )
+                end
+
+
+                if LeftShoulder then
+
+                    LeftShoulder.Transform =
+                        CFrame.Angles(
+                            math.rad(
+                                4
+                            ),
+                            0,
+                            math.rad(
+                                -8
+                            )
+                        )
+                end
+
+
+                --------------------------------------------------------
+                -- 人物先位于神威空间内部
+                --------------------------------------------------------
+
+                Root.CFrame =
+                    OriginalRootCFrame
+                    *
+                    CFrame.new(
+                        0,
+                        0,
+                        1.85
+                    )
+
+
+                --------------------------------------------------------
+                -- 临时特效文件夹
+                --------------------------------------------------------
+
+                local Effects =
+                    Instance.new(
+                        "Folder"
+                    )
+
+                Effects.Name =
+                    "CART3R_KAMUI_EFFECTS"
+
+                Effects.Parent =
+                    workspace
+
+
+                --------------------------------------------------------
+                -- 神威空间中心
+                --------------------------------------------------------
+
+                local VortexCenter =
+                    Instance.new(
+                        "Part"
+                    )
+
+                VortexCenter.Name =
+                    "CART3R_KAMUI_CORE"
+
+                VortexCenter.Size =
+                    Vector3.new(
+                        0.15,
+                        0.15,
+                        0.15
+                    )
+
+                VortexCenter.Transparency =
+                    1
+
+                VortexCenter.Anchored =
+                    true
+
+                VortexCenter.CanCollide =
+                    false
+
+                VortexCenter.CanTouch =
+                    false
+
+                VortexCenter.CanQuery =
+                    false
+
+
+                VortexCenter.CFrame =
+                    OriginalRootCFrame
+                    *
+                    CFrame.new(
+                        0,
+                        1.25,
+                        0.75
+                    )
+
+
+                VortexCenter.Parent =
+                    Effects
+
+
+                --------------------------------------------------------
+                -- 中心暗核
+                --------------------------------------------------------
+
+                local DarkCore =
+                    Instance.new(
+                        "Part"
+                    )
+
+                DarkCore.Name =
+                    "CART3R_KAMUI_DARK_CORE"
+
+                DarkCore.Shape =
+                    Enum.PartType.Ball
+
+                DarkCore.Material =
+                    Enum.Material.Neon
+
+                DarkCore.Color =
+                    Color3.fromRGB(
+                        8,
+                        3,
+                        13
+                    )
+
+                DarkCore.Transparency =
+                    0.12
+
+                DarkCore.Size =
+                    Vector3.new(
+                        0.15,
+                        0.15,
+                        0.15
+                    )
+
+                DarkCore.Anchored =
+                    true
+
+                DarkCore.CanCollide =
+                    false
+
+                DarkCore.CanTouch =
+                    false
+
+                DarkCore.CanQuery =
+                    false
+
+                DarkCore.CFrame =
+                    VortexCenter.CFrame
+
+                DarkCore.Parent =
+                    Effects
+
+
+                CTX.TweenService:
+                    Create(
+                        DarkCore,
+
+                        TweenInfo.new(
+                            0.55,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Size =
+                                Vector3.new(
+                                    3.1,
+                                    3.1,
+                                    0.35
+                                )
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 神威紫色光源
+                --------------------------------------------------------
+
+                local KamuiLight =
+                    Instance.new(
+                        "PointLight"
+                    )
+
+                KamuiLight.Color =
+                    Color3.fromRGB(
+                        92,
+                        45,
+                        145
+                    )
+
+                KamuiLight.Brightness =
+                    0
+
+                KamuiLight.Range =
+                    18
+
+                KamuiLight.Shadows =
+                    true
+
+                KamuiLight.Parent =
+                    VortexCenter
+
+
+                CTX.TweenService:
+                    Create(
+                        KamuiLight,
+
+                        TweenInfo.new(
+                            0.38,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Brightness =
+                                4.8
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 屏幕空间扭曲氛围
+                --------------------------------------------------------
+
+                local Blur =
+                    Instance.new(
+                        "BlurEffect"
+                    )
+
+                Blur.Name =
+                    "CART3R_KAMUI_BLUR"
+
+                Blur.Size =
+                    0
+
+                Blur.Parent =
+                    CTX.Lighting
+
+
+                local ColorEffect =
+                    Instance.new(
+                        "ColorCorrectionEffect"
+                    )
+
+                ColorEffect.Name =
+                    "CART3R_KAMUI_COLOR"
+
+                ColorEffect.Brightness =
+                    0
+
+                ColorEffect.Contrast =
+                    0
+
+                ColorEffect.Saturation =
+                    0
+
+                ColorEffect.TintColor =
+                    Color3.fromRGB(
+                        255,
+                        255,
+                        255
+                    )
+
+                ColorEffect.Parent =
+                    CTX.Lighting
+
+
+                CTX.TweenService:
+                    Create(
+                        Blur,
+
+                        TweenInfo.new(
+                            0.5,
+                            Enum.EasingStyle.Quad,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Size =
+                                7
+                        }
+                    ):
+                    Play()
+
+
+                CTX.TweenService:
+                    Create(
+                        ColorEffect,
+
+                        TweenInfo.new(
+                            0.5,
+                            Enum.EasingStyle.Quad,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Contrast =
+                                0.12,
+
+                            Saturation =
+                                -0.16,
+
+                            TintColor =
+                                Color3.fromRGB(
+                                    220,
+                                    198,
+                                    241
+                                )
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 神威烟雾
+                --------------------------------------------------------
+
+                local Attachment =
+                    Instance.new(
+                        "Attachment"
+                    )
+
+                Attachment.Parent =
+                    VortexCenter
+
+
+                local Smoke =
+                    Instance.new(
+                        "ParticleEmitter"
+                    )
+
+                Smoke.Texture =
+                    "rbxasset://textures/particles/smoke_main.dds"
+
+                Smoke.Rate =
+                    0
+
+                Smoke.LightEmission =
+                    0.25
+
+                Smoke.LightInfluence =
+                    0
+
+                Smoke.Lifetime =
+                    NumberRange.new(
+                        0.65,
+                        1.35
+                    )
+
+                Smoke.Speed =
+                    NumberRange.new(
+                        1.5,
+                        5.5
+                    )
+
+                Smoke.Rotation =
+                    NumberRange.new(
+                        0,
+                        360
+                    )
+
+                Smoke.RotSpeed =
+                    NumberRange.new(
+                        -190,
+                        190
+                    )
+
+                Smoke.SpreadAngle =
+                    Vector2.new(
+                        360,
+                        360
+                    )
+
+                Smoke.Color =
+                    ColorSequence.new({
+
+                        ColorSequenceKeypoint.new(
+                            0,
+                            Color3.fromRGB(
+                                7,
+                                3,
+                                11
+                            )
+                        ),
+
+                        ColorSequenceKeypoint.new(
+                            0.52,
+                            Color3.fromRGB(
+                                54,
+                                27,
+                                79
+                            )
+                        ),
+
+                        ColorSequenceKeypoint.new(
+                            1,
+                            Color3.fromRGB(
+                                105,
+                                61,
+                                148
+                            )
+                        ),
+                    })
+
+                Smoke.Size =
+                    NumberSequence.new({
+
+                        NumberSequenceKeypoint.new(
+                            0,
+                            0.35
+                        ),
+
+                        NumberSequenceKeypoint.new(
+                            0.4,
+                            2.8
+                        ),
+
+                        NumberSequenceKeypoint.new(
+                            1,
+                            0
+                        ),
+                    })
+
+                Smoke.Transparency =
+                    NumberSequence.new({
+
+                        NumberSequenceKeypoint.new(
+                            0,
+                            0.15
+                        ),
+
+                        NumberSequenceKeypoint.new(
+                            0.62,
+                            0.43
+                        ),
+
+                        NumberSequenceKeypoint.new(
+                            1,
+                            1
+                        ),
+                    })
+
+                Smoke.Parent =
+                    Attachment
+
+
+                Smoke:
+                    Emit(
+                        70
+                    )
+
+
+                --------------------------------------------------------
+                -- 空间碎片
+                --------------------------------------------------------
+
+                local SpiralPieces =
+                    {}
+
+
+                local PieceCount =
+                    30
+
+
+                for Index =
+                    1,
+                    PieceCount
+                do
+
+                    local Piece =
+                        Instance.new(
+                            "Part"
+                        )
+
+                    Piece.Name =
+                        "CART3R_KAMUI_FRAGMENT"
+
+                    Piece.Material =
+                        Enum.Material.Neon
+
+                    Piece.Color =
+                        Index % 3 == 0
+
+                        and
+                        Color3.fromRGB(
+                            119,
+                            66,
+                            171
+                        )
+
+                        or
+                        Color3.fromRGB(
+                            58,
+                            29,
+                            86
+                        )
+
+
+                    Piece.Transparency =
+                        0.12
+                        +
+                        (
+                            Index
+                            %
+                            4
+                        )
+                        *
+                        0.08
+
+
+                    Piece.Size =
+                        Vector3.new(
+                            0.055,
+                            0.055,
+                            0.7
+                            +
+                            (
+                                Index
+                                %
+                                5
+                            )
+                            *
+                            0.14
+                        )
+
+
+                    Piece.Anchored =
+                        true
+
+                    Piece.CanCollide =
+                        false
+
+                    Piece.CanTouch =
+                        false
+
+                    Piece.CanQuery =
+                        false
+
+                    Piece.Parent =
+                        Effects
+
+
+                    table.insert(
+                        SpiralPieces,
+                        {
+                            Part =
+                                Piece,
+
+                            Angle =
+                                (
+                                    Index
+                                    /
+                                    PieceCount
+                                )
+                                *
+                                math.pi
+                                *
+                                2,
+
+                            Radius =
+                                1.45
+                                +
+                                (
+                                    Index
+                                    %
+                                    7
+                                )
+                                *
+                                0.28,
+
+                            Speed =
+                                2.35
+                                +
+                                (
+                                    Index
+                                    %
+                                    5
+                                )
+                                *
+                                0.16,
+
+                            Depth =
+                                (
+                                    Index
+                                    %
+                                    6
+                                )
+                                *
+                                0.09,
+                        }
+                    )
+                end
+
+
+                --------------------------------------------------------
+                -- 相机位置
+                --------------------------------------------------------
+
+                local RootPosition =
+                    OriginalRootCFrame.Position
+
+
+                local Forward =
+                    OriginalRootCFrame.LookVector
+
+
+                local Right =
+                    OriginalRootCFrame.RightVector
+
+
+                local StartCameraPosition =
+                    RootPosition
+                    +
+                    Forward
+                    *
+                    8.4
+                    +
+                    Right
+                    *
+                    4.4
+                    +
+                    Vector3.new(
+                        0,
+                        2.75,
+                        0
+                    )
+
+
+                local StartCameraCFrame =
+                    CFrame.lookAt(
+                        StartCameraPosition,
+
+                        RootPosition
+                        +
+                        Vector3.new(
+                            0,
+                            1.3,
+                            0
+                        )
+                    )
+
+
+                local HeroCameraPosition =
+                    RootPosition
+                    +
+                    Forward
+                    *
+                    6.0
+                    +
+                    Right
+                    *
+                    1.7
+                    +
+                    Vector3.new(
+                        0,
+                        2.15,
+                        0
+                    )
+
+
+                local HeroCameraCFrame =
+                    CFrame.lookAt(
+                        HeroCameraPosition,
+
+                        RootPosition
+                        +
+                        Vector3.new(
+                            0,
+                            1.45,
+                            0
+                        )
+                    )
+
+
+                local EyeCameraPosition =
+                    RootPosition
+                    +
+                    Forward
+                    *
+                    4.0
+                    +
+                    Right
+                    *
+                    0.75
+                    +
+                    Vector3.new(
+                        0,
+                        2.38,
+                        0
+                    )
+
+
+                local EyeCameraCFrame =
+                    CFrame.lookAt(
+                        EyeCameraPosition,
+
+                        Head.Position
+                        +
+                        Right
+                        *
+                        0.11
+                    )
+
+
+                --------------------------------------------------------
+                -- 接管相机
+                --------------------------------------------------------
+
+                Camera.CameraType =
+                    Enum.CameraType.Scriptable
+
+
+                Camera.CFrame =
+                    StartCameraCFrame
+
+
+                Camera.FieldOfView =
+                    64
+
+
+                --------------------------------------------------------
+                -- 神威旋转
+                --------------------------------------------------------
+
+                local SpiralStarted =
+                    os.clock()
+
+
+                local SpiralConnection
+
+
+                SpiralConnection =
+                    CTX.RunService.RenderStepped:
+                        Connect(
+                            function()
+
+                                if
+                                    not Effects
+                                    or
+                                    not Effects.Parent
+                                then
+
+                                    if SpiralConnection then
+
+                                        SpiralConnection:
+                                            Disconnect()
+                                    end
+
+                                    return
+                                end
+
+
+                                local Time =
+                                    os.clock()
+                                    -
+                                    SpiralStarted
+
+------------------------------------------------
+                                -- 神威时空间整体扭曲
+                                ------------------------------------------------
+
+                                local DistortionPulse =
+                                    (
+                                        math.sin(
+                                            Time
+                                            *
+                                            5.2
+                                        )
+                                        *
+                                        0.5
+                                        +
+                                        0.5
+                                    )
+
+
+                                local TwistPulse =
+                                    math.sin(
+                                        Time
+                                        *
+                                        3.8
+                                    )
+
+
+                                ------------------------------------------------
+                                -- 神威核心本身持续旋转
+                                ------------------------------------------------
+
+                                VortexCenter.CFrame =
+                                    OriginalRootCFrame
+                                    *
+                                    CFrame.new(
+                                        0,
+                                        1.25,
+                                        0.75
+                                    )
+                                    *
+                                    CFrame.Angles(
+                                        0,
+                                        0,
+                                        Time
+                                        *
+                                        0.46
+                                    )
+
+
+                                ------------------------------------------------
+                                -- 暗核跟随神威中心
+                                ------------------------------------------------
+
+                                if
+                                    DarkCore
+                                    and
+                                    DarkCore.Parent
+                                then
+
+                                    DarkCore.CFrame =
+                                        VortexCenter.CFrame
+
+
+                                    ------------------------------------------------
+                                    -- 神威空间持续挤压 / 拉伸
+                                    ------------------------------------------------
+
+                                    DarkCore.Size =
+                                        Vector3.new(
+                                            3.0
+                                            +
+                                            DistortionPulse
+                                            *
+                                            0.42,
+
+                                            3.0
+                                            -
+                                            DistortionPulse
+                                            *
+                                            0.32,
+
+                                            0.20
+                                            +
+                                            DistortionPulse
+                                            *
+                                            0.18
+                                        )
+                                end
+
+
+                                ------------------------------------------------
+                                -- Blur 跟着空间产生呼吸感
+                                ------------------------------------------------
+
+                                if
+                                    Blur
+                                    and
+                                    Blur.Parent
+                                then
+
+                                    Blur.Size =
+                                        5.2
+                                        +
+                                        DistortionPulse
+                                        *
+                                        3.6
+                                end
+
+
+                                ------------------------------------------------
+                                -- 神威光源呼吸
+                                ------------------------------------------------
+
+                                if
+                                    KamuiLight
+                                    and
+                                    KamuiLight.Parent
+                                then
+
+                                    KamuiLight.Brightness =
+                                        3.8
+                                        +
+                                        DistortionPulse
+                                        *
+                                        1.6
+                                end
+
+
+                                ------------------------------------------------
+                                -- 画面产生非常轻微的空间倾斜
+                                ------------------------------------------------
+
+                                if
+                                    Camera
+                                    and
+                                    Camera.CameraType
+                                    ==
+                                    Enum.CameraType.Scriptable
+                                then
+
+                                    Camera.CFrame =
+                                        Camera.CFrame
+                                        *
+                                        CFrame.Angles(
+                                            0,
+
+                                            math.rad(
+                                                TwistPulse
+                                                *
+                                                0.13
+                                            ),
+
+                                            math.rad(
+                                                TwistPulse
+                                                *
+                                                0.35
+                                            )
+                                        )
+                                end
+
+                                for _,
+                                    Data
+                                in ipairs(
+                                    SpiralPieces
+                                ) do
+
+                                    local Part =
+                                        Data.Part
+
+
+                                    if
+                                        Part
+                                        and
+                                        Part.Parent
+                                    then
+
+                                        local Angle =
+                                            Data.Angle
+                                            +
+                                            Time
+                                            *
+                                            Data.Speed
+
+
+                                        local Pulse =
+                                            1
+                                            +
+                                            math.sin(
+                                                Time
+                                                *
+                                                4
+                                                +
+                                                Data.Angle
+                                            )
+                                            *
+                                            0.055
+
+
+                                        local SpiralBreath =
+                                            0.86
+                                            +
+                                            DistortionPulse
+                                            *
+                                            0.20
+
+
+                                        local InwardWave =
+                                            math.sin(
+                                                Time
+                                                *
+                                                4.8
+                                                +
+                                                Data.Angle
+                                            )
+                                            *
+                                            0.24
+
+
+                                        local Radius =
+                                            Data.Radius
+                                            *
+                                            Pulse
+                                            *
+                                            SpiralBreath
+                                            +
+                                            InwardWave
+
+
+                                        local LocalX =
+                                            math.cos(
+                                                Angle
+                                            )
+                                            *
+                                            Radius
+
+
+                                        local LocalY =
+                                            math.sin(
+                                                Angle
+                                            )
+                                            *
+                                            Radius
+                                            *
+                                            1.08
+
+
+                                        local TwistDepth =
+                                            math.sin(
+                                                Angle
+                                                *
+                                                2.45
+                                                +
+                                                Time
+                                                *
+                                                5.9
+                                            )
+
+
+                                        local LocalZ =
+                                            TwistDepth
+                                            *
+                                            (
+                                                0.16
+                                                +
+                                                Radius
+                                                *
+                                                0.15
+                                            )
+                                            +
+                                            Data.Depth
+
+
+                                        local WorldPosition =
+                                            (
+                                                VortexCenter.CFrame
+                                                *
+                                                CFrame.new(
+                                                    LocalX,
+                                                    LocalY,
+                                                    LocalZ
+                                                )
+                                            ).Position
+
+
+                                        local Tangent =
+                                            (
+                                                VortexCenter.CFrame.RightVector
+                                                *
+                                                (
+                                                    -math.sin(
+                                                        Angle
+                                                    )
+                                                )
+                                            )
+                                            +
+                                            (
+                                                VortexCenter.CFrame.UpVector
+                                                *
+                                                math.cos(
+                                                    Angle
+                                                )
+                                            )
+
+
+                                        Part.CFrame =
+                                            CFrame.lookAt(
+                                                WorldPosition,
+
+                                                WorldPosition
+                                                +
+                                                Tangent
+                                            )
+
+
+                                        Part.CFrame *=
+                                            CFrame.Angles(
+                                                0,
+                                                0,
+                                                Time
+                                                *
+                                                1.8
+                                                +
+                                                Data.Angle
+                                            )
+                                    end
+                                end
+
+                            end
+                        )
+
+
+                --------------------------------------------------------
+                -- 第一段相机推进
+                --------------------------------------------------------
+
+                local CameraMoveOne =
+                    CTX.TweenService:
+                        Create(
+                            Camera,
+
+                            TweenInfo.new(
+                                1.05,
+                                Enum.EasingStyle.Quint,
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                CFrame =
+                                    HeroCameraCFrame,
+
+                                FieldOfView =
+                                    57
+                            }
+                        )
+
+
+                CameraMoveOne:
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 神威空间先建立
+                --------------------------------------------------------
+
+                task.wait(
+                    0.48
+                )
+
+
+                --------------------------------------------------------
+                -- 人物从神威内部向现实空间移动
+                --------------------------------------------------------
+
+                local RootMove =
+                    CTX.TweenService:
+                        Create(
+                            Root,
+
+                            TweenInfo.new(
+                                1.18,
+                                Enum.EasingStyle.Quint,
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                CFrame =
+                                    OriginalRootCFrame
+                            }
+                        )
+
+
+                RootMove:
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 分段显现身体
+                --------------------------------------------------------
+
+                local TotalParts =
+                    #RevealParts
+
+
+                for Index,
+                    Part
+                in ipairs(
+                    RevealParts
+                ) do
+
+                    if
+                        Part
+                        and
+                        Part.Parent
+                    then
+
+                        local OriginalTransparency =
+                            SavedParts[
+                                Part
+                            ]
+                            or
+                            0
+
+
+                        Part.LocalTransparencyModifier =
+                            0.82
+
+
+                        CTX.TweenService:
+                            Create(
+                                Part,
+
+                                TweenInfo.new(
+                                    0.28,
+                                    Enum.EasingStyle.Quint,
+                                    Enum.EasingDirection.Out
+                                ),
+
+                                {
+                                    LocalTransparencyModifier =
+                                        OriginalTransparency
+                                }
+                            ):
+                            Play()
+                    end
+
+
+                    ----------------------------------------------------
+                    -- 越靠前的部件出现越明显
+                    ----------------------------------------------------
+
+                    local Delay =
+                        TotalParts > 0
+                        and
+                        math.clamp(
+                            0.52
+                            /
+                            TotalParts,
+                            0.012,
+                            0.045
+                        )
+                        or
+                        0.02
+
+
+                    task.wait(
+                        Delay
+                    )
+                end
+
+
+                --------------------------------------------------------
+                -- 恢复脸部贴图
+                --------------------------------------------------------
+
+                for Decal,
+                    Transparency
+                in pairs(
+                    SavedDecals
+                ) do
+
+                    if
+                        Decal
+                        and
+                        Decal.Parent
+                    then
+
+                        CTX.TweenService:
+                            Create(
+                                Decal,
+
+                                TweenInfo.new(
+                                    0.22
+                                ),
+
+                                {
+                                    Transparency =
+                                        Transparency
+                                }
+                            ):
+                            Play()
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 抬头 / 身体站直
+                --------------------------------------------------------
+
+                local function RestoreMotor(
+                    Motor,
+                    Duration
+                )
+
+                    if
+                        Motor
+                        and
+                        Motor.Parent
+                        and
+                        SavedMotors[
+                            Motor
+                        ]
+                    then
+
+                        CTX.TweenService:
+                            Create(
+                                Motor,
+
+                                TweenInfo.new(
+                                    Duration,
+                                    Enum.EasingStyle.Quint,
+                                    Enum.EasingDirection.Out
+                                ),
+
+                                {
+                                    Transform =
+                                        SavedMotors[
+                                            Motor
+                                        ]
+                                }
+                            ):
+                            Play()
+                    end
+                end
+
+
+                RestoreMotor(
+                    RootJoint,
+                    0.48
+                )
+
+
+                RestoreMotor(
+                    Waist,
+                    0.48
+                )
+
+
+                RestoreMotor(
+                    RightShoulder,
+                    0.52
+                )
+
+
+                RestoreMotor(
+                    LeftShoulder,
+                    0.52
+                )
+
+
+                --------------------------------------------------------
+                -- 头稍晚抬起
+                --------------------------------------------------------
+
+                task.wait(
+                    0.16
+                )
+
+
+                RestoreMotor(
+                    Neck,
+                    0.34
+                )
+
+
+                --------------------------------------------------------
+                -- 写轮眼前相机冲近
+                --------------------------------------------------------
+
+                CTX.TweenService:
+                    Create(
+                        Camera,
+
+                        TweenInfo.new(
+                            0.32,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            CFrame =
+                                EyeCameraCFrame,
+
+                            FieldOfView =
+                                49
+                        }
+                    ):
+                    Play()
+
+
+                task.wait(
+                    0.25
+                )
+
+
+                --------------------------------------------------------
+                -- 右眼写轮眼红光
+                --------------------------------------------------------
+
+                local EyeAttachment =
+                    Instance.new(
+                        "Attachment"
+                    )
+
+                EyeAttachment.Name =
+                    "CART3R_SHARINGAN"
+
+
+                EyeAttachment.Position =
+                    Vector3.new(
+                        0.18,
+                        0.12,
+                        -0.51
+                    )
+
+
+                EyeAttachment.Parent =
+                    Head
+
+
+                local EyeLight =
+                    Instance.new(
+                        "PointLight"
+                    )
+
+                EyeLight.Color =
+                    Color3.fromRGB(
+                        255,
+                        15,
+                        28
+                    )
+
+                EyeLight.Brightness =
+                    0
+
+                EyeLight.Range =
+                    8
+
+                EyeLight.Shadows =
+                    false
+
+                EyeLight.Parent =
+                    EyeAttachment
+
+
+                CTX.TweenService:
+                    Create(
+                        EyeLight,
+
+                        TweenInfo.new(
+                            0.12,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Brightness =
+                                8
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 红色眼睛视觉点
+                --------------------------------------------------------
+
+                local EyeGui =
+                    Instance.new(
+                        "BillboardGui"
+                    )
+
+                EyeGui.Name =
+                    "CART3R_SHARINGAN_GUI"
+
+                EyeGui.Adornee =
+                    EyeAttachment
+
+                EyeGui.Size =
+                    UDim2.fromOffset(
+                        22,
+                        22
+                    )
+
+                EyeGui.AlwaysOnTop =
+                    true
+
+                EyeGui.LightInfluence =
+                    0
+
+                EyeGui.Parent =
+                    EyeAttachment
+
+
+                local EyeDot =
+                    Instance.new(
+                        "Frame"
+                    )
+
+                EyeDot.AnchorPoint =
+                    Vector2.new(
+                        0.5,
+                        0.5
+                    )
+
+                EyeDot.Position =
+                    UDim2.fromScale(
+                        0.5,
+                        0.5
+                    )
+
+                EyeDot.Size =
+                    UDim2.fromScale(
+                        0,
+                        0
+                    )
+
+                EyeDot.BackgroundColor3 =
+                    Color3.fromRGB(
+                        255,
+                        20,
+                        35
+                    )
+
+                EyeDot.BorderSizePixel =
+                    0
+
+                EyeDot.Parent =
+                    EyeGui
+
+
+                local EyeCorner =
+                    Instance.new(
+                        "UICorner"
+                    )
+
+                EyeCorner.CornerRadius =
+                    UDim.new(
+                        1,
+                        0
+                    )
+
+                EyeCorner.Parent =
+                    EyeDot
+
+
+                local EyeStroke =
+                    Instance.new(
+                        "UIStroke"
+                    )
+
+                EyeStroke.Color =
+                    Color3.fromRGB(
+                        255,
+                        70,
+                        76
+                    )
+
+                EyeStroke.Thickness =
+                    2
+
+                EyeStroke.Transparency =
+                    0.1
+
+                EyeStroke.Parent =
+                    EyeDot
+
+
+                CTX.TweenService:
+                    Create(
+                        EyeDot,
+
+                        TweenInfo.new(
+                            0.15,
+                            Enum.EasingStyle.Back,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Size =
+                                UDim2.fromScale(
+                                    0.92,
+                                    0.92
+                                )
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 镜头冲击
+                --------------------------------------------------------
+
+                local PunchCameraCFrame =
+                    EyeCameraCFrame
+                    *
+                    CFrame.new(
+                        0,
+                        0,
+                        -0.42
+                    )
+
+
+                CTX.TweenService:
+                    Create(
+                        Camera,
+
+                        TweenInfo.new(
+                            0.10,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            CFrame =
+                                PunchCameraCFrame,
+
+                            FieldOfView =
+                                46
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 神威碎片快速收缩
+                --------------------------------------------------------
+
+                for _,
+                    Data
+                in ipairs(
+                    SpiralPieces
+                ) do
+
+                    local Part =
+                        Data.Part
+
+
+                    if
+                        Part
+                        and
+                        Part.Parent
+                    then
+
+                        CTX.TweenService:
+                            Create(
+                                Part,
+
+                                TweenInfo.new(
+                                    0.32,
+                                    Enum.EasingStyle.Quint,
+                                    Enum.EasingDirection.In
+                                ),
+
+                                {
+                                    CFrame =
+                                        VortexCenter.CFrame,
+
+                                    Size =
+                                        Vector3.new(
+                                            0.02,
+                                            0.02,
+                                            0.05
+                                        ),
+
+                                    Transparency =
+                                        1
+                                }
+                            ):
+                            Play()
+                    end
+                end
+
+
+                CTX.TweenService:
+                    Create(
+                        DarkCore,
+
+                        TweenInfo.new(
+                            0.34,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.In
+                        ),
+
+                        {
+                            Size =
+                                Vector3.new(
+                                    0.12,
+                                    0.12,
+                                    0.08
+                                ),
+
+                            Transparency =
+                                1
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 相机轻微震动
+                --------------------------------------------------------
+
+                local ShakeStart =
+                    os.clock()
+
+
+                while
+                    os.clock()
+                    -
+                    ShakeStart
+                    <
+                    0.22
+                do
+
+                    local Strength =
+                        1
+                        -
+                        (
+                            (
+                                os.clock()
+                                -
+                                ShakeStart
+                            )
+                            /
+                            0.22
+                        )
+
+
+                    Camera.CFrame =
+                        PunchCameraCFrame
+                        *
+                        CFrame.new(
+                            math.random(
+                                -7,
+                                7
+                            )
+                            /
+                            1000
+                            *
+                            Strength,
+
+                            math.random(
+                                -6,
+                                6
+                            )
+                            /
+                            1000
+                            *
+                            Strength,
+
+                            0
+                        )
+
+
+                    CTX.RunService.RenderStepped:
+                        Wait()
+                end
+
+
+                --------------------------------------------------------
+                -- 镜头轻微回弹
+                --------------------------------------------------------
+
+                CTX.TweenService:
+                    Create(
+                        Camera,
+
+                        TweenInfo.new(
+                            0.22,
+                            Enum.EasingStyle.Back,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            CFrame =
+                                EyeCameraCFrame,
+
+                            FieldOfView =
+                                52
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 忍界传说
+                --------------------------------------------------------
+
+                task.wait(
+                    0.18
+                )
+
+
+                local TitleGui =
+                    Instance.new(
+                        "BillboardGui"
+                    )
+
+                TitleGui.Name =
+                    "CART3R_NINJA_LEGEND"
+
+                TitleGui.Adornee =
+                    Head
+
+                TitleGui.Size =
+                    UDim2.fromOffset(
+                        330,
+                        118
+                    )
+
+                TitleGui.StudsOffsetWorldSpace =
+                    Vector3.new(
+                        0,
+                        4.1,
+                        0
+                    )
+
+                TitleGui.AlwaysOnTop =
+                    true
+
+                TitleGui.LightInfluence =
+                    0
+
+                TitleGui.MaxDistance =
+                    160
+
+                TitleGui.Parent =
+                    Head
+
+
+                local TitleScale =
+                    Instance.new(
+                        "UIScale"
+                    )
+
+                TitleScale.Scale =
+                    0.16
+
+                TitleScale.Parent =
+                    TitleGui
+
+
+                --------------------------------------------------------
+                -- 如果以后设置了原版称号图片
+                -- 就直接使用图片
+                --------------------------------------------------------
+
+                if
+                    type(
+                        CTX.NINJA_LEGEND_IMAGE
+                    )
+                    ==
+                    "string"
+                    and
+                    CTX.NINJA_LEGEND_IMAGE
+                    ~=
+                    ""
+                then
+
+                    local TitleImage =
+                        Instance.new(
+                            "ImageLabel"
+                        )
+
+                    TitleImage.Size =
+                        UDim2.fromScale(
+                            1,
+                            1
+                        )
+
+                    TitleImage.BackgroundTransparency =
+                        1
+
+                    TitleImage.Image =
+                        CTX.NINJA_LEGEND_IMAGE
+
+TitleImage.ImageTransparency =
+                        0
+
+
+                    TitleImage.ResampleMode =
+                        Enum.ResamplerMode.Pixelated
+
+
+                    TitleImage.ScaleType =
+                        Enum.ScaleType.Fit
+
+                    TitleImage.ScaleType =
+                        Enum.ScaleType.Fit
+
+                    TitleImage.Parent =
+                        TitleGui
+
+
+                else
+
+                    ----------------------------------------------------
+                    -- 没有原图资产时
+                    -- 使用高对比临时称号
+                    ----------------------------------------------------
+
+                    local Shadow =
+                        Instance.new(
+                            "TextLabel"
+                        )
+
+                    Shadow.Size =
+                        UDim2.fromScale(
+                            1,
+                            1
+                        )
+
+                    Shadow.Position =
+                        UDim2.fromOffset(
+                            4,
+                            5
+                        )
+
+                    Shadow.BackgroundTransparency =
+                        1
+
+                    Shadow.Text =
+                        "忍界传说"
+
+                    Shadow.TextColor3 =
+                        Color3.fromRGB(
+                            10,
+                            3,
+                            6
+                        )
+
+                    Shadow.TextStrokeColor3 =
+                        Color3.fromRGB(
+                            0,
+                            0,
+                            0
+                        )
+
+                    Shadow.TextStrokeTransparency =
+                        0
+
+                    Shadow.Font =
+                        Enum.Font.GothamBlack
+
+                    Shadow.TextScaled =
+                        true
+
+                    Shadow.Rotation =
+                        -2
+
+                    Shadow.Parent =
+                        TitleGui
+
+
+                    local Title =
+                        Instance.new(
+                            "TextLabel"
+                        )
+
+                    Title.Size =
+                        UDim2.fromScale(
+                            1,
+                            1
+                        )
+
+                    Title.BackgroundTransparency =
+                        1
+
+                    Title.Text =
+                        "忍界传说"
+
+                    Title.TextColor3 =
+                        Color3.fromRGB(
+                            255,
+                            255,
+                            255
+                        )
+
+                    Title.TextStrokeColor3 =
+                        Color3.fromRGB(
+                            20,
+                            4,
+                            8
+                        )
+
+                    Title.TextStrokeTransparency =
+                        0
+
+                    Title.Font =
+                        Enum.Font.GothamBlack
+
+                    Title.TextScaled =
+                        true
+
+                    Title.Rotation =
+                        -2
+
+                    Title.Parent =
+                        TitleGui
+
+
+                    local Gradient =
+                        Instance.new(
+                            "UIGradient"
+                        )
+
+                    Gradient.Rotation =
+                        90
+
+
+                    Gradient.Color =
+                        ColorSequence.new({
+
+                            ColorSequenceKeypoint.new(
+                                0,
+                                Color3.fromRGB(
+                                    255,
+                                    255,
+                                    255
+                                )
+                            ),
+
+                            ColorSequenceKeypoint.new(
+                                0.42,
+                                Color3.fromRGB(
+                                    255,
+                                    242,
+                                    244
+                                )
+                            ),
+
+                            ColorSequenceKeypoint.new(
+                                0.68,
+                                Color3.fromRGB(
+                                    255,
+                                    111,
+                                    127
+                                )
+                            ),
+
+                            ColorSequenceKeypoint.new(
+                                1,
+                                Color3.fromRGB(
+                                    241,
+                                    31,
+                                    55
+                                )
+                            ),
+                        })
+
+
+                    Gradient.Parent =
+                        Title
+                end
+
+
+                --------------------------------------------------------
+                -- 忍界传说冲击弹出
+                --------------------------------------------------------
+
+                TitleGui.StudsOffsetWorldSpace =
+                    Vector3.new(
+                        0,
+                        3.65,
+                        0
+                    )
+
+
+                TitleScale.Scale =
+                    0.10
+
+
+                --------------------------------------------------------
+                -- 第一段猛弹
+                --------------------------------------------------------
+
+                local TitlePop =
+                    CTX.TweenService:
+                        Create(
+                            TitleScale,
+
+                            TweenInfo.new(
+                                0.24,
+                                Enum.EasingStyle.Back,
+                                Enum.EasingDirection.Out
+                            ),
+
+                            {
+                                Scale =
+                                    1.20
+                            }
+                        )
+
+
+                TitlePop:
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 同时往上冲
+                --------------------------------------------------------
+
+                CTX.TweenService:
+                    Create(
+                        TitleGui,
+
+                        TweenInfo.new(
+                            0.26,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            StudsOffsetWorldSpace =
+                                Vector3.new(
+                                    0,
+                                    4.32,
+                                    0
+                                )
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 弹出以后回弹到正常大小
+                --------------------------------------------------------
+
+                TitlePop.Completed:
+                    Once(
+                        function()
+
+                            if
+                                TitleScale
+                                and
+                                TitleScale.Parent
+                            then
+
+                                CTX.TweenService:
+                                    Create(
+                                        TitleScale,
+
+                                        TweenInfo.new(
+                                            0.13,
+                                            Enum.EasingStyle.Quad,
+                                            Enum.EasingDirection.Out
+                                        ),
+
+                                        {
+                                            Scale =
+                                                1
+                                        }
+                                    ):
+                                    Play()
+                            end
+
+                        end
+                    )
+
+
+                --------------------------------------------------------
+                -- 神威消散
+                --------------------------------------------------------
+
+                if SpiralConnection then
+
+                    SpiralConnection:
+                        Disconnect()
+
+                    SpiralConnection =
+                        nil
+                end
+
+
+                CTX.TweenService:
+                    Create(
+                        Blur,
+
+                        TweenInfo.new(
+                            0.48
+                        ),
+
+                        {
+                            Size =
+                                0
+                        }
+                    ):
+                    Play()
+
+
+                CTX.TweenService:
+                    Create(
+                        ColorEffect,
+
+                        TweenInfo.new(
+                            0.48
+                        ),
+
+                        {
+                            Contrast =
+                                0,
+
+                            Saturation =
+                                0,
+
+                            TintColor =
+                                Color3.fromRGB(
+                                    255,
+                                    255,
+                                    255
+                                )
+                        }
+                    ):
+                    Play()
+
+
+                CTX.TweenService:
+                    Create(
+                        KamuiLight,
+
+                        TweenInfo.new(
+                            0.35
+                        ),
+
+                        {
+                            Brightness =
+                                0
+                        }
+                    ):
+                    Play()
+
+
+                --------------------------------------------------------
+                -- 最终英雄镜头停留
+                --------------------------------------------------------
+
+                task.wait(
+                    0.72
+                )
+
+
+                --------------------------------------------------------
+                -- 写轮眼红光减弱
+                --------------------------------------------------------
+
+                if
+                    EyeLight
+                    and
+                    EyeLight.Parent
+                then
+
+                    CTX.TweenService:
+                        Create(
+                            EyeLight,
+
+                            TweenInfo.new(
+                                0.32
+                            ),
+
+                            {
+                                Brightness =
+                                    1.8
+                            }
+                        ):
+                        Play()
+                end
+
+
+                --------------------------------------------------------
+                -- 忍界传说停留后淡出
+                --------------------------------------------------------
+
+                task.delay(
+                    1.10,
+
+                    function()
+
+                        if
+                            not TitleGui
+                            or
+                            not TitleGui.Parent
+                        then
+                            return
+                        end
+
+
+                        ------------------------------------------------
+                        -- 淡出时轻微向上漂
+                        ------------------------------------------------
+
+                        CTX.TweenService:
+                            Create(
+                                TitleGui,
+
+                                TweenInfo.new(
+                                    0.52,
+                                    Enum.EasingStyle.Quad,
+                                    Enum.EasingDirection.In
+                                ),
+
+                                {
+                                    StudsOffsetWorldSpace =
+                                        Vector3.new(
+                                            0,
+                                            4.72,
+                                            0
+                                        )
+                                }
+                            ):
+                            Play()
+
+
+                        ------------------------------------------------
+                        -- 同时轻微缩小
+                        ------------------------------------------------
+
+                        if
+                            TitleScale
+                            and
+                            TitleScale.Parent
+                        then
+
+                            CTX.TweenService:
+                                Create(
+                                    TitleScale,
+
+                                    TweenInfo.new(
+                                        0.52,
+                                        Enum.EasingStyle.Quad,
+                                        Enum.EasingDirection.In
+                                    ),
+
+                                    {
+                                        Scale =
+                                            0.88
+                                    }
+                                ):
+                                Play()
+                        end
+
+
+                        ------------------------------------------------
+                        -- 图片 / 文字统一淡出
+                        ------------------------------------------------
+
+                        for _, Object in ipairs(
+                            TitleGui:
+                                GetDescendants()
+                        ) do
+
+                            if
+                                Object:IsA(
+                                    "ImageLabel"
+                                )
+                                or
+                                Object:IsA(
+                                    "ImageButton"
+                                )
+                            then
+
+                                CTX.TweenService:
+                                    Create(
+                                        Object,
+
+                                        TweenInfo.new(
+                                            0.52,
+                                            Enum.EasingStyle.Quad,
+                                            Enum.EasingDirection.In
+                                        ),
+
+                                        {
+                                            ImageTransparency =
+                                                1
+                                        }
+                                    ):
+                                    Play()
+
+
+                            elseif
+                                Object:IsA(
+                                    "TextLabel"
+                                )
+                                or
+                                Object:IsA(
+                                    "TextButton"
+                                )
+                            then
+
+                                CTX.TweenService:
+                                    Create(
+                                        Object,
+
+                                        TweenInfo.new(
+                                            0.52,
+                                            Enum.EasingStyle.Quad,
+                                            Enum.EasingDirection.In
+                                        ),
+
+                                        {
+                                            TextTransparency =
+                                                1,
+
+                                            TextStrokeTransparency =
+                                                1
+                                        }
+                                    ):
+                                    Play()
+
+
+                            elseif
+                                Object:IsA(
+                                    "UIStroke"
+                                )
+                            then
+
+                                CTX.TweenService:
+                                    Create(
+                                        Object,
+
+                                        TweenInfo.new(
+                                            0.52,
+                                            Enum.EasingStyle.Quad,
+                                            Enum.EasingDirection.In
+                                        ),
+
+                                        {
+                                            Transparency =
+                                                1
+                                        }
+                                    ):
+                                    Play()
+                            end
+                        end
+
+
+                        task.wait(
+                            0.54
+                        )
+
+
+                        if
+                            TitleGui
+                            and
+                            TitleGui.Parent
+                        then
+
+                            TitleGui:
+                                Destroy()
+                        end
+
+                    end
+                )
+
+
+                --------------------------------------------------------
+                -- 相机回到进入演出前的位置
+                --------------------------------------------------------
+
+                CTX.TweenService:
+                    Create(
+                        Camera,
+
+                        TweenInfo.new(
+                            0.58,
+                            Enum.EasingStyle.Quint,
+                            Enum.EasingDirection.InOut
+                        ),
+
+                        {
+                            CFrame =
+                                OriginalCameraCFrame,
+
+                            FieldOfView =
+                                OriginalFOV
+                        }
+                    ):
+                    Play()
+
+
+                task.wait(
+                    0.60
+                )
+
+
+                --------------------------------------------------------
+                -- 恢复 Roblox Camera
+                --------------------------------------------------------
+
+                Camera.CameraType =
+                    OriginalCameraType
+
+
+                if
+                    OriginalCameraSubject
+                    and
+                    OriginalCameraSubject.Parent
+                then
+
+                    Camera.CameraSubject =
+                        OriginalCameraSubject
+
+                else
+
+                    Camera.CameraSubject =
+                        Humanoid
+                end
+
+
+                Camera.FieldOfView =
+                    OriginalFOV
+
+
+                --------------------------------------------------------
+                -- 恢复角色
+                --------------------------------------------------------
+
+                Root.CFrame =
+                    OriginalRootCFrame
+
+
+                Root.Anchored =
+                    OriginalAnchored
+
+
+                Humanoid.WalkSpeed =
+                    OriginalWalkSpeed
+
+
+                Humanoid.JumpPower =
+                    OriginalJumpPower
+
+
+                Humanoid.JumpHeight =
+                    OriginalJumpHeight
+
+
+                Humanoid.AutoRotate =
+                    OriginalAutoRotate
+
+
+                --------------------------------------------------------
+                -- 确保所有身体恢复可见
+                --------------------------------------------------------
+
+                for Part,
+                    Transparency
+                in pairs(
+                    SavedParts
+                ) do
+
+                    if
+                        Part
+                        and
+                        Part.Parent
+                    then
+
+                        Part.LocalTransparencyModifier =
+                            Transparency
+                    end
+                end
+
+
+                for Decal,
+                    Transparency
+                in pairs(
+                    SavedDecals
+                ) do
+
+                    if
+                        Decal
+                        and
+                        Decal.Parent
+                    then
+
+                        Decal.Transparency =
+                            Transparency
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 恢复关节
+                --------------------------------------------------------
+
+                for Motor,
+                    Transform
+                in pairs(
+                    SavedMotors
+                ) do
+
+                    if
+                        Motor
+                        and
+                        Motor.Parent
+                    then
+
+                        Motor.Transform =
+                            Transform
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 清理
+                --------------------------------------------------------
+
+                task.delay(
+                    0.35,
+
+                    function()
+
+                        if
+                            EyeAttachment
+                            and
+                            EyeAttachment.Parent
+                        then
+
+                            EyeAttachment:
+                                Destroy()
+                        end
+
+                    end
+                )
+
+
+                if
+                    Effects
+                    and
+                    Effects.Parent
+                then
+
+                    Effects:
+                        Destroy()
+                end
+
+
+                if
+                    Blur
+                    and
+                    Blur.Parent
+                then
+
+                    Blur:
+                        Destroy()
+                end
+
+
+                if
+                    ColorEffect
+                    and
+                    ColorEffect.Parent
+                then
+
+                    ColorEffect:
+                        Destroy()
+                end
+
+
+                if
+                    Marker
+                    and
+                    Marker.Parent
+                then
+
+                    Marker:
+                        Destroy()
+                end
+
+            end
 
     end
 )
