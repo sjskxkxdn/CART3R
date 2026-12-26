@@ -34943,6 +34943,9 @@ CTX.TogetherShowPopup =
         GUI.AlwaysOnTop =
             true
 
+        GUI.Active =
+            true
+
         GUI.LightInfluence =
             0
 
@@ -35168,12 +35171,8 @@ CTX.TogetherShowPopup =
                 -45
             )
 
-        Yes.BackgroundColor3 =
-            Color3.fromRGB(
-                32,
-                155,
-                92
-            )
+        Yes.BackgroundTransparency =
+            1
 
         Yes.Text =
             "✓"
@@ -35219,12 +35218,8 @@ CTX.TogetherShowPopup =
                 -45
             )
 
-        No.BackgroundColor3 =
-            Color3.fromRGB(
-                157,
-                37,
-                53
-            )
+        No.BackgroundTransparency =
+            1
 
         No.Text =
             "×"
@@ -52345,6 +52340,21 @@ CART3R_Module(
                 -- 自动加载上次配置
                 ------------------------------------------------
 
+                if
+                    CTX.ConfigMeta
+                    and
+                    CTX.ConfigMeta.AutoLoad
+                    ==
+                    true
+                    and
+                    CTX.LoadConfig
+                then
+
+                    CTX.LoadConfig(
+                        CTX.ConfigMeta.Name,
+                        true
+                    )
+                end
 
                 ------------------------------------------------
                 -- 全部加载完成后再绑定自动保存
