@@ -35295,7 +35295,119 @@ CTX.TogetherShowPopup =
     end
 
 
-CTX.TogetherPoll =
+--------------------------------------------------------
+-- TOGETHER LISTEN V2 FIX
+--------------------------------------------------------
+
+CTX.TogetherListen.SessionPeer =
+    nil
+
+CTX.TogetherListen.PollBusy =
+    false
+
+CTX.TogetherListen.LastMessageId =
+    nil
+
+CTX.TogetherListen.PopupPinnedUntil =
+    0
+
+CTX.TogetherListen.ControlGraceUntil =
+    0
+
+--------------------------------------------------------
+-- 消息发布：加入唯一 ID
+--------------------------------------------------------
+
+local CART3R_TogetherPublishBase =
+    CTX.TogetherPublish
+
+CTX.TogetherPublish =
+    function(Data)
+
+        if
+            type(Data)
+            ==
+            "table"
+            and
+            not Data.mid
+        then
+
+            Data.mid =
+                HttpService:
+                    GenerateGUID(
+                        false
+                    )
+        end
+
+        CART3R_TogetherPublishBase(
+            Data
+        )
+    end
+
+
+--------------------------------------------------------
+-- 当前歌曲转换为同步数据
+--------------------------------------------------------
+
+CTX.TogetherMakeSongPacket =
+    function(Result)
+
+        if
+            not Result
+            or
+            not Result.id
+        then
+            return nil
+        end
+
+        return {
+            id =
+                tostring(
+                    Result.id
+                ),
+
+            source =
+                tostring(
+                    Result.source
+                    or
+                    "netease"
+                ),
+
+            name =
+                tostring(
+                    Result.name
+                    or
+                    ""
+                ),
+
+            artist =
+                tostring(
+                    Result.artist
+                    or
+                    ""
+                ),
+
+            cover =
+                Result.cover,
+
+            duration =
+                tonumber(
+                    Result.duration
+                    or
+                    0
+                )
+                or
+                0,
+        }
+    end
+
+
+--------------------------------------------------------
+-- 重写心跳
+-- 即使没播放歌曲，也告诉别人“我正在使用 CART3R”
+--------------------------------------------------------
+
+CTX.TogetherHeartbeat =
     function()
 
         if
@@ -35304,192 +35416,1051 @@ CTX.TogetherPoll =
             return
         end
 
-        local Response =
-            CTX.TogetherRequest({
-                Url =
-                    "https://ntfy.sh/"
-                    ..
-                    CTX.TogetherListen.Topic
-                    ..
-                    "/json?poll=1&since=6s",
+        local Result =
+            CTX.MusicState
+            and
+            CTX.MusicState.CurrentResult
 
-                Method =
-                    "GET",
+        CTX.TogetherPublish({
+            kind =
+                "presence",
 
-                Headers = {
-                    ["User-Agent"] =
-                        "CART3R/1.0",
-                },
-            })
+            listening =
+                Result
+                and
+                Result.id
+                and
+                true
+                or
+                false,
+
+            leader =
+                CTX.TogetherListen.Following
+                or
+                CTX.LocalPlayer.UserId,
+
+            partner =
+                CTX.TogetherListen.Following
+                or
+                CTX.TogetherListen.SessionPeer,
+
+            song =
+                CTX.TogetherMakeSongPacket(
+                    Result
+                ),
+
+            position =
+                CTX.MusicSound
+                and
+                tonumber(
+                    CTX.MusicSound.TimePosition
+                )
+                or
+                0,
+
+            playing =
+                CTX.MusicSound
+                and
+                CTX.MusicSound.Playing
+                ==
+                true
+                or
+                false,
+
+            allowControl =
+                CTX.TogetherListen.AllowGuestControl
+                ==
+                true,
+        })
+    end
+
+
+--------------------------------------------------------
+-- 弹窗保护
+-- 服务器邀请不再因为距离不够被主循环立即关闭
+--------------------------------------------------------
+
+local CART3R_TogetherClosePopupBase =
+    CTX.TogetherClosePopup
+
+CTX.TogetherClosePopup =
+    function(Force)
+
+        local UserId =
+            CTX.TogetherListen.PopupUserId
 
         if
-            not Response
-            or
-            type(
-                Response.Body
+            not Force
+            and
+            UserId
+            and
+            os.clock()
+            <
+            (
+                CTX.TogetherListen.PopupPinnedUntil
+                or
+                0
             )
-            ~=
-            "string"
+            and
+            (
+                CTX.TogetherListen.IgnoreUntil[
+                    UserId
+                ]
+                or
+                0
+            )
+            <
+            os.clock()
         then
+
             return
         end
 
-        for Line
-        in Response.Body:
-            gmatch(
-                "[^\r\n]+"
+        CTX.TogetherListen.PopupPinnedUntil =
+            0
+
+        CART3R_TogetherClosePopupBase()
+    end
+
+
+--------------------------------------------------------
+-- 真正退出一起听
+-- 房主和参与者都可以使用
+--------------------------------------------------------
+
+CTX.TogetherLeave =
+    function(
+        Reason,
+        Silent
+    )
+
+        local Target =
+            CTX.TogetherListen.Following
+            or
+            CTX.TogetherListen.SessionPeer
+
+        if Target then
+
+            CTX.TogetherPublish({
+                kind =
+                    "leave",
+
+                to =
+                    Target,
+            })
+        end
+
+        CTX.TogetherListen.Following =
+            nil
+
+        CTX.TogetherListen.SessionPeer =
+            nil
+
+        CTX.TogetherListen.SyncBusy =
+            false
+
+        CTX.TogetherListen.ControlGraceUntil =
+            0
+
+        CTX.TogetherListen.PopupPinnedUntil =
+            0
+
+        CTX.TogetherClosePopup(
+            true
+        )
+
+        if
+            CTX.TogetherUpdatePanel
+        then
+
+            CTX.TogetherUpdatePanel()
+        end
+
+        if not Silent then
+
+            CTX.Notify(
+                "一起听",
+                Reason
+                or
+                "已退出一起听，你现在恢复独立播放",
+                "headphones",
+                3
             )
-        do
-
-            local OkEnvelope,
-                Envelope =
-                pcall(
-                    HttpService.JSONDecode,
-                    HttpService,
-                    Line
-                )
-
-            if
-                OkEnvelope
-                and
-                Envelope
-                and
-                Envelope.event
-                ==
-                "message"
-                and
-                Envelope.title
-                ==
-                "CART3R-LISTEN"
-            then
-
-                local OkData,
-                    Data =
-                    pcall(
-                        HttpService.JSONDecode,
-                        HttpService,
-                        tostring(
-                            Envelope.message
-                            or
-                            ""
-                        )
-                    )
-
-                if
-                    OkData
-                    and
-                    type(Data)
-                    ==
-                    "table"
-                    and
-                    tonumber(
-                        Data.uid
-                    )
-                    ~=
-                    CTX.LocalPlayer.UserId
-                    and
-                    math.abs(
-                        os.time()
-                        -
-                        tonumber(
-                            Data.sent
-                            or
-                            0
-                        )
-                    )
-                    <=
-                    8
-                then
-
-                    local UserId =
-                        tonumber(
-                            Data.uid
-                        )
-
-                    if
-                        Data.kind
-                        ==
-                        "presence"
-                    then
-
-                        local Player =
-                            CTX.Players:
-                                GetPlayerByUserId(
-                                    UserId
-                                )
-
-                        Data.received =
-                            os.clock()
-
-                        Data.playerName =
-                            Player
-                            and
-                            Player.DisplayName
-                            or
-                            tostring(
-                                UserId
-                            )
-
-                        CTX.TogetherListen.Peers[
-                            UserId
-                        ] =
-                            Data
-
-                    elseif
-                        Data.kind
-                        ==
-                        "control"
-                        and
-                        tonumber(
-                            Data.to
-                        )
-                        ==
-                        CTX.LocalPlayer.UserId
-                        and
-                        CTX.TogetherListen.AllowGuestControl
-                    then
-
-                        if
-                            Data.action
-                            ==
-                            "toggle"
-                        then
-
-                            CTX.TogetherBaseToggle()
-
-                        elseif
-                            Data.action
-                            ==
-                            "next"
-                        then
-
-                            CTX.TogetherBaseStep(
-                                1
-                            )
-
-                        elseif
-                            Data.action
-                            ==
-                            "previous"
-                        then
-
-                            CTX.TogetherBaseStep(
-                                -1
-                            )
-                        end
-                    end
-                end
-            end
         end
     end
 
 
 --------------------------------------------------------
--- 接管播放按钮
+-- 加入会话
 --------------------------------------------------------
 
-CTX.TogetherBaseToggle =
-    CTX.ToggleMusicPlayback
+local CART3R_TogetherJoinBase =
+    CTX.TogetherJoin
+
+CTX.TogetherJoin =
+    function(UserId)
+
+        local Peer =
+            CTX.TogetherListen.Peers[
+                UserId
+            ]
+
+        if
+            not Peer
+            or
+            not Peer.song
+        then
+
+            CTX.Notify(
+                "一起听",
+                "对方当前没有正在播放的歌曲",
+                "info",
+                3
+            )
+
+            return
+        end
+
+        CTX.TogetherListen.PopupPinnedUntil =
+            0
+
+        CART3R_TogetherJoinBase(
+            UserId
+        )
+
+        local Leader =
+            CTX.TogetherListen.Following
+
+        if not Leader then
+            return
+        end
+
+        CTX.TogetherListen.SessionPeer =
+            Leader
+
+        CTX.TogetherPublish({
+            kind =
+                "join",
+
+            to =
+                Leader,
+        })
+
+        if
+            CTX.TogetherUpdatePanel
+        then
+
+            CTX.TogetherUpdatePanel()
+        end
+    end
+
+
+--------------------------------------------------------
+-- 主动邀请同服务器 CART3R 用户
+--------------------------------------------------------
+
+CTX.TogetherInvite =
+    function(UserId)
+
+        UserId =
+            tonumber(
+                UserId
+            )
+
+        if not UserId then
+            return
+        end
+
+        if
+            not CTX.TogetherListen.Enabled
+        then
+
+            CTX.Notify(
+                "一起听",
+                "请先开启一起听",
+                "info",
+                3
+            )
+
+            return
+        end
+
+        if
+            CTX.TogetherListen.Following
+            or
+            CTX.TogetherListen.SessionPeer
+        then
+
+            CTX.Notify(
+                "一起听",
+                "你已经处于一起听会话中",
+                "info",
+                3
+            )
+
+            return
+        end
+
+        local Result =
+            CTX.MusicState
+            and
+            CTX.MusicState.CurrentResult
+
+        if
+            not Result
+            or
+            not Result.id
+        then
+
+            CTX.Notify(
+                "一起听",
+                "请先播放一首歌再邀请",
+                "info",
+                3
+            )
+
+            return
+        end
+
+        local Peer =
+            CTX.TogetherListen.Peers[
+                UserId
+            ]
+
+        if
+            not Peer
+            or
+            os.clock()
+            -
+            (
+                Peer.received
+                or
+                0
+            )
+            >
+            8
+        then
+
+            CTX.Notify(
+                "一起听",
+                "对方当前不在线或没有开启 CART3R 一起听",
+                "info",
+                4
+            )
+
+            return
+        end
+
+        CTX.TogetherPublish({
+            kind =
+                "invite",
+
+            to =
+                UserId,
+
+            leader =
+                CTX.LocalPlayer.UserId,
+
+            song =
+                CTX.TogetherMakeSongPacket(
+                    Result
+                ),
+
+            position =
+                CTX.MusicSound
+                and
+                CTX.MusicSound.TimePosition
+                or
+                0,
+
+            playing =
+                CTX.MusicSound
+                and
+                CTX.MusicSound.Playing
+                ==
+                true
+                or
+                false,
+        })
+
+        local Player =
+            CTX.Players:
+                GetPlayerByUserId(
+                    UserId
+                )
+
+        CTX.Notify(
+            "一起听",
+            "已邀请 "
+            ..
+            (
+                Player
+                and
+                Player.DisplayName
+                or
+                tostring(UserId)
+            ),
+            "headphones",
+            3
+        )
+    end
+
+
+--------------------------------------------------------
+-- 全新轮询
+-- 修复重复控制、重复暂停、并发轮询
+--------------------------------------------------------
+
+CTX.TogetherPoll =
+    function()
+
+        if
+            not CTX.TogetherListen.Enabled
+            or
+            CTX.TogetherListen.PollBusy
+        then
+            return
+        end
+
+        CTX.TogetherListen.PollBusy =
+            true
+
+        local Success =
+            pcall(
+                function()
+
+                    local Since =
+                        CTX.TogetherListen.LastMessageId
+                        or
+                        "6s"
+
+                    local Response =
+                        CTX.TogetherRequest({
+                            Url =
+                                "https://ntfy.sh/"
+                                ..
+                                CTX.TogetherListen.Topic
+                                ..
+                                "/json?poll=1&since="
+                                ..
+                                HttpService:
+                                    UrlEncode(
+                                        Since
+                                    ),
+
+                            Method =
+                                "GET",
+
+                            Headers = {
+                                ["User-Agent"] =
+                                    "CART3R/2.0",
+                            },
+                        })
+
+                    if
+                        not Response
+                        or
+                        type(
+                            Response.Body
+                        )
+                        ~=
+                        "string"
+                    then
+                        return
+                    end
+
+                    for Line
+                    in Response.Body:
+                        gmatch(
+                            "[^\r\n]+"
+                        )
+                    do
+
+                        local OkEnvelope,
+                            Envelope =
+                            pcall(
+                                HttpService.JSONDecode,
+                                HttpService,
+                                Line
+                            )
+
+                        if
+                            OkEnvelope
+                            and
+                            Envelope
+                            and
+                            Envelope.event
+                            ==
+                            "message"
+                        then
+
+                            if
+                                Envelope.id
+                                and
+                                Envelope.id
+                                ~=
+                                ""
+                            then
+
+                                CTX.TogetherListen.LastMessageId =
+                                    Envelope.id
+                            end
+
+                            if
+                                Envelope.title
+                                ==
+                                "CART3R-LISTEN"
+                            then
+
+                                local OkData,
+                                    Data =
+                                    pcall(
+                                        HttpService.JSONDecode,
+                                        HttpService,
+                                        tostring(
+                                            Envelope.message
+                                            or
+                                            ""
+                                        )
+                                    )
+
+                                if
+                                    OkData
+                                    and
+                                    type(Data)
+                                    ==
+                                    "table"
+                                    and
+                                    tonumber(
+                                        Data.uid
+                                    )
+                                    ~=
+                                    CTX.LocalPlayer.UserId
+                                    and
+                                    math.abs(
+                                        os.time()
+                                        -
+                                        tonumber(
+                                            Data.sent
+                                            or
+                                            0
+                                        )
+                                    )
+                                    <=
+                                    10
+                                then
+
+                                    local UserId =
+                                        tonumber(
+                                            Data.uid
+                                        )
+
+                                    ------------------------------------------------
+                                    -- 在线状态
+                                    ------------------------------------------------
+
+                                    if
+                                        Data.kind
+                                        ==
+                                        "presence"
+                                    then
+
+                                        local Player =
+                                            CTX.Players:
+                                                GetPlayerByUserId(
+                                                    UserId
+                                                )
+
+                                        Data.received =
+                                            os.clock()
+
+                                        Data.playerName =
+                                            Player
+                                            and
+                                            Player.DisplayName
+                                            or
+                                            tostring(
+                                                UserId
+                                            )
+
+                                        CTX.TogetherListen.Peers[
+                                            UserId
+                                        ] =
+                                            Data
+
+                                    ------------------------------------------------
+                                    -- 邀请
+                                    ------------------------------------------------
+
+                                    elseif
+                                        Data.kind
+                                        ==
+                                        "invite"
+                                        and
+                                        tonumber(
+                                            Data.to
+                                        )
+                                        ==
+                                        CTX.LocalPlayer.UserId
+                                    then
+
+                                        if
+                                            not CTX.TogetherListen.Following
+                                            and
+                                            not CTX.TogetherListen.SessionPeer
+                                        then
+
+                                            local Player =
+                                                CTX.Players:
+                                                    GetPlayerByUserId(
+                                                        UserId
+                                                    )
+
+                                            if Player then
+
+                                                Data.received =
+                                                    os.clock()
+
+                                                Data.playerName =
+                                                    Player.DisplayName
+
+                                                CTX.TogetherListen.Peers[
+                                                    UserId
+                                                ] =
+                                                    Data
+
+                                                CTX.TogetherListen.PopupPinnedUntil =
+                                                    os.clock()
+                                                    +
+                                                    12
+
+                                                CTX.TogetherShowPopup(
+                                                    Player,
+                                                    Data
+                                                )
+                                            end
+                                        end
+
+                                    ------------------------------------------------
+                                    -- 对方确认加入
+                                    ------------------------------------------------
+
+                                    elseif
+                                        Data.kind
+                                        ==
+                                        "join"
+                                        and
+                                        tonumber(
+                                            Data.to
+                                        )
+                                        ==
+                                        CTX.LocalPlayer.UserId
+                                    then
+
+                                        if
+                                            CTX.TogetherListen.SessionPeer
+                                            and
+                                            CTX.TogetherListen.SessionPeer
+                                            ~=
+                                            UserId
+                                        then
+
+                                            CTX.TogetherPublish({
+                                                kind =
+                                                    "busy",
+
+                                                to =
+                                                    UserId,
+                                            })
+
+                                        else
+
+                                            CTX.TogetherListen.SessionPeer =
+                                                UserId
+
+                                            if
+                                                CTX.TogetherUpdatePanel
+                                            then
+
+                                                CTX.TogetherUpdatePanel()
+                                            end
+
+                                            local Player =
+                                                CTX.Players:
+                                                    GetPlayerByUserId(
+                                                        UserId
+                                                    )
+
+                                            CTX.Notify(
+                                                "一起听",
+                                                (
+                                                    Player
+                                                    and
+                                                    Player.DisplayName
+                                                    or
+                                                    "对方"
+                                                )
+                                                ..
+                                                " 已加入一起听",
+                                                "headphones",
+                                                3
+                                            )
+                                        end
+
+                                    ------------------------------------------------
+                                    -- 对方忙
+                                    ------------------------------------------------
+
+                                    elseif
+                                        Data.kind
+                                        ==
+                                        "busy"
+                                        and
+                                        tonumber(
+                                            Data.to
+                                        )
+                                        ==
+                                        CTX.LocalPlayer.UserId
+                                    then
+
+                                        if
+                                            CTX.TogetherListen.Following
+                                            ==
+                                            UserId
+                                        then
+
+                                            CTX.TogetherListen.Following =
+                                                nil
+
+                                            CTX.TogetherListen.SessionPeer =
+                                                nil
+                                        end
+
+                                        CTX.Notify(
+                                            "一起听",
+                                            "对方已经在和其他人一起听",
+                                            "info",
+                                            4
+                                        )
+
+                                        if
+                                            CTX.TogetherUpdatePanel
+                                        then
+
+                                            CTX.TogetherUpdatePanel()
+                                        end
+
+                                    ------------------------------------------------
+                                    -- 退出
+                                    ------------------------------------------------
+
+                                    elseif
+                                        Data.kind
+                                        ==
+                                        "leave"
+                                        and
+                                        tonumber(
+                                            Data.to
+                                        )
+                                        ==
+                                        CTX.LocalPlayer.UserId
+                                    then
+
+                                        if
+                                            CTX.TogetherListen.Following
+                                            ==
+                                            UserId
+                                            or
+                                            CTX.TogetherListen.SessionPeer
+                                            ==
+                                            UserId
+                                        then
+
+                                            CTX.TogetherListen.Following =
+                                                nil
+
+                                            CTX.TogetherListen.SessionPeer =
+                                                nil
+
+                                            CTX.TogetherListen.SyncBusy =
+                                                false
+
+                                            CTX.Notify(
+                                                "一起听",
+                                                "对方已退出，你已恢复独立播放",
+                                                "headphones",
+                                                4
+                                            )
+
+                                            if
+                                                CTX.TogetherUpdatePanel
+                                            then
+
+                                                CTX.TogetherUpdatePanel()
+                                            end
+                                        end
+
+                                    ------------------------------------------------
+                                    -- 播放控制
+                                    ------------------------------------------------
+
+elseif
+    Data.kind
+    ==
+    "control"
+    and
+    tonumber(
+        Data.to
+    )
+    ==
+    CTX.LocalPlayer.UserId
+    and
+    CTX.TogetherListen.SessionPeer
+    ==
+    UserId
+    and
+    CTX.TogetherListen.AllowGuestControl
+then
+
+                                        if
+                                            Data.action
+                                            ==
+                                            "play"
+                                        then
+
+                                            if
+                                                CTX.MusicSound
+                                                and
+                                                not CTX.MusicSound.Playing
+                                            then
+
+                                                CTX.TogetherBaseToggle()
+                                            end
+
+                                        elseif
+                                            Data.action
+                                            ==
+                                            "pause"
+                                        then
+
+                                            if
+                                                CTX.MusicSound
+                                                and
+                                                CTX.MusicSound.Playing
+                                            then
+
+                                                CTX.TogetherBaseToggle()
+                                            end
+
+                                        elseif
+                                            Data.action
+                                            ==
+                                            "next"
+                                        then
+
+                                            CTX.TogetherBaseStep(
+                                                1
+                                            )
+
+                                        elseif
+                                            Data.action
+                                            ==
+                                            "previous"
+                                        then
+
+                                            CTX.TogetherBaseStep(
+                                                -1
+                                            )
+
+                                        elseif
+                                            Data.action
+                                            ==
+                                            "playSong"
+                                            and
+                                            type(
+                                                Data.song
+                                            )
+                                            ==
+                                            "table"
+                                            and
+                                            Data.song.id
+                                        then
+
+                                            CTX.TogetherPlayBase(
+                                                Data.song
+                                            )
+                                        end
+
+                                        task.delay(
+                                            0.15,
+
+                                            function()
+
+                                                CTX.TogetherHeartbeat()
+                                            end
+                                        )
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            )
+
+        CTX.TogetherListen.PollBusy =
+            false
+    end
+
+
+--------------------------------------------------------
+-- 保存真正播放器
+--------------------------------------------------------
+
+CTX.TogetherPlayBase =
+    CTX.PlayNeteaseResult
+
+
+--------------------------------------------------------
+-- 一起听状态下直接点歌曲也可以同步
+--------------------------------------------------------
+
+CTX.PlayNeteaseResult =
+    function(
+        Result,
+        Index
+    )
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.Following
+            and
+            Result
+            and
+            Result.id
+        then
+
+            local Leader =
+                CTX.TogetherListen.Following
+
+            local Peer =
+                CTX.TogetherListen.Peers[
+                    Leader
+                ]
+
+            local SameAsLeader =
+                Peer
+                and
+                Peer.song
+                and
+                tostring(
+                    Peer.song.id
+                )
+                ==
+                tostring(
+                    Result.id
+                )
+                and
+                tostring(
+                    Peer.song.source
+                    or
+                    "netease"
+                )
+                ==
+                tostring(
+                    Result.source
+                    or
+                    "netease"
+                )
+
+            if not SameAsLeader then
+
+                if
+                    not CTX.TogetherListen.AllowGuestControl
+                then
+
+                    CTX.Notify(
+                        "一起听",
+                        "房主没有允许参与者切歌",
+                        "info",
+                        3
+                    )
+
+                    return
+                end
+
+                local Song =
+                    CTX.TogetherMakeSongPacket(
+                        Result
+                    )
+
+                CTX.TogetherPublish({
+                    kind =
+                        "control",
+
+                    to =
+                        Leader,
+
+                    action =
+                        "playSong",
+
+                    song =
+                        Song,
+                })
+
+                if Peer then
+
+                    Peer.song =
+                        Song
+
+                    Peer.playing =
+                        true
+
+                    Peer.position =
+                        0
+
+                    Peer.sent =
+                        os.time()
+
+                    Peer.received =
+                        os.clock()
+                end
+
+                CTX.TogetherListen.ControlGraceUntil =
+                    os.clock()
+                    +
+                    4
+            end
+        end
+
+        CTX.TogetherPlayBase(
+            Result,
+            Index
+        )
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.SessionPeer
+            and
+            not CTX.TogetherListen.Following
+        then
+
+            task.delay(
+                0.2,
+                CTX.TogetherHeartbeat
+            )
+        end
+    end
+
+CTX.PlayPipedResult =
+    CTX.PlayNeteaseResult
+
+
+--------------------------------------------------------
+-- 播放 / 暂停
+-- 不再发送 toggle
+--------------------------------------------------------
 
 CTX.ToggleMusicPlayback =
     function()
@@ -35500,19 +36471,84 @@ CTX.ToggleMusicPlayback =
             CTX.TogetherListen.Following
         then
 
-            CTX.TogetherSendControl(
-                "toggle"
-            )
+            local Leader =
+                CTX.TogetherListen.Following
+
+            local WantPlay =
+                not
+                (
+                    CTX.MusicSound
+                    and
+                    CTX.MusicSound.Playing
+                )
+
+            local Peer =
+                CTX.TogetherListen.Peers[
+                    Leader
+                ]
+
+            if Peer then
+
+                Peer.playing =
+                    WantPlay
+
+                Peer.position =
+                    CTX.MusicSound
+                    and
+                    CTX.MusicSound.TimePosition
+                    or
+                    0
+
+                Peer.sent =
+                    os.time()
+
+                Peer.received =
+                    os.clock()
+            end
+
+            CTX.TogetherListen.ControlGraceUntil =
+                os.clock()
+                +
+                3
+
+            CTX.TogetherPublish({
+                kind =
+                    "control",
+
+                to =
+                    Leader,
+
+                action =
+                    WantPlay
+                    and
+                    "play"
+                    or
+                    "pause",
+            })
+
+            CTX.TogetherBaseToggle()
 
             return
         end
 
         CTX.TogetherBaseToggle()
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.SessionPeer
+        then
+
+            task.defer(
+                CTX.TogetherHeartbeat
+            )
+        end
     end
 
 
-CTX.TogetherBaseStep =
-    CTX.StepMusicQueue
+--------------------------------------------------------
+-- 上一首 / 下一首
+--------------------------------------------------------
 
 CTX.StepMusicQueue =
     function(Delta)
@@ -35523,13 +36559,34 @@ CTX.StepMusicQueue =
             CTX.TogetherListen.Following
         then
 
-            CTX.TogetherSendControl(
-                Delta > 0
-                and
-                "next"
-                or
-                "previous"
-            )
+            if
+                not CTX.TogetherListen.AllowGuestControl
+            then
+
+                CTX.Notify(
+                    "一起听",
+                    "房主没有允许参与者切歌",
+                    "info",
+                    3
+                )
+
+                return
+            end
+
+            CTX.TogetherPublish({
+                kind =
+                    "control",
+
+                to =
+                    CTX.TogetherListen.Following,
+
+                action =
+                    Delta > 0
+                    and
+                    "next"
+                    or
+                    "previous",
+            })
 
             return
         end
@@ -35537,8 +36594,96 @@ CTX.StepMusicQueue =
         CTX.TogetherBaseStep(
             Delta
         )
+
+        if
+            CTX.TogetherListen.Enabled
+            and
+            CTX.TogetherListen.SessionPeer
+        then
+
+            task.delay(
+                0.25,
+                CTX.TogetherHeartbeat
+            )
+        end
     end
 
+
+--------------------------------------------------------
+-- 对方掉线自动释放
+--------------------------------------------------------
+
+task.spawn(
+    function()
+
+        while
+            not CTX.Unloaded
+            and
+            not Library.Unloaded
+        do
+
+            if
+                CTX.TogetherListen.Enabled
+            then
+
+                local Target =
+                    CTX.TogetherListen.Following
+                    or
+                    CTX.TogetherListen.SessionPeer
+
+                if Target then
+
+                    local Peer =
+                        CTX.TogetherListen.Peers[
+                            Target
+                        ]
+
+                    if
+                        not Peer
+                        or
+                        os.clock()
+                        -
+                        (
+                            Peer.received
+                            or
+                            0
+                        )
+                        >
+                        9
+                    then
+
+                        CTX.TogetherListen.Following =
+                            nil
+
+                        CTX.TogetherListen.SessionPeer =
+                            nil
+
+                        CTX.TogetherListen.SyncBusy =
+                            false
+
+                        CTX.Notify(
+                            "一起听",
+                            "对方连接已断开，已自动恢复独立播放",
+                            "wifi-off",
+                            4
+                        )
+
+                        if
+                            CTX.TogetherUpdatePanel
+                        then
+
+                            CTX.TogetherUpdatePanel()
+                        end
+                    end
+                end
+            end
+
+            task.wait(
+                1
+            )
+        end
+    end
+)
 
 --------------------------------------------------------
 -- 一起听主循环
@@ -35613,6 +36758,14 @@ task.spawn(
                         Peer
                         and
                         Peer.song
+                        and
+                        os.clock()
+                        >=
+                        (
+                            CTX.TogetherListen.ControlGraceUntil
+                            or
+                            0
+                        )
                     then
 
                         local Current =
@@ -35850,13 +37003,915 @@ MusicRight:
         "一起听"
     )
 
+--------------------------------------------------------
+-- NETEASE STYLE TOGETHER PANEL
+--------------------------------------------------------
+
+local TogetherPanel =
+    Instance.new(
+        "Frame"
+    )
+
+TogetherPanel.Name =
+    "CART3R_TogetherPanel"
+
+TogetherPanel.BackgroundTransparency =
+    1
+
+TogetherPanel.Size =
+    UDim2.new(
+        1,
+        0,
+        0,
+        190
+    )
+
+
+--------------------------------------------------------
+-- 左头像
+--------------------------------------------------------
+
+local TogetherLeft =
+    Instance.new(
+        "ImageLabel"
+    )
+
+TogetherLeft.BackgroundColor3 =
+    Color3.fromRGB(
+        18,
+        12,
+        15
+    )
+
+TogetherLeft.Position =
+    UDim2.fromOffset(
+        30,
+        18
+    )
+
+TogetherLeft.Size =
+    UDim2.fromOffset(
+        72,
+        72
+    )
+
+TogetherLeft.Image =
+    ""
+
+TogetherLeft.Parent =
+    TogetherPanel
+
+local LeftCorner =
+    Instance.new(
+        "UICorner"
+    )
+
+LeftCorner.CornerRadius =
+    UDim.new(
+        1,
+        0
+    )
+
+LeftCorner.Parent =
+    TogetherLeft
+
+local LeftStroke =
+    Instance.new(
+        "UIStroke"
+    )
+
+LeftStroke.Color =
+    Color3.fromRGB(
+        231,
+        42,
+        66
+    )
+
+LeftStroke.Thickness =
+    2
+
+LeftStroke.Transparency =
+    0.25
+
+LeftStroke.Parent =
+    TogetherLeft
+
+
+--------------------------------------------------------
+-- 左耳机
+--------------------------------------------------------
+
+local LeftHeadphone =
+    Instance.new(
+        "TextLabel"
+    )
+
+LeftHeadphone.BackgroundTransparency =
+    1
+
+LeftHeadphone.Position =
+    UDim2.fromOffset(
+        -9,
+        -13
+    )
+
+LeftHeadphone.Size =
+    UDim2.fromOffset(
+        90,
+        98
+    )
+
+LeftHeadphone.Font =
+    Enum.Font.GothamBold
+
+LeftHeadphone.Text =
+    "⌒"
+
+LeftHeadphone.TextSize =
+    75
+
+LeftHeadphone.TextColor3 =
+    Color3.fromRGB(
+        231,
+        42,
+        66
+    )
+
+LeftHeadphone.TextTransparency =
+    0.12
+
+LeftHeadphone.ZIndex =
+    0
+
+LeftHeadphone.Parent =
+    TogetherLeft
+
+
+--------------------------------------------------------
+-- 右头像 / 邀请按钮
+--------------------------------------------------------
+
+local TogetherRight =
+    Instance.new(
+        "ImageButton"
+    )
+
+TogetherRight.AutoButtonColor =
+    false
+
+TogetherRight.BackgroundColor3 =
+    Color3.fromRGB(
+        18,
+        12,
+        15
+    )
+
+TogetherRight.Position =
+    UDim2.new(
+        1,
+        -102,
+        0,
+        18
+    )
+
+TogetherRight.Size =
+    UDim2.fromOffset(
+        72,
+        72
+    )
+
+TogetherRight.Image =
+    ""
+
+TogetherRight.Parent =
+    TogetherPanel
+
+local RightCorner =
+    LeftCorner:
+        Clone()
+
+RightCorner.Parent =
+    TogetherRight
+
+local RightStroke =
+    LeftStroke:
+        Clone()
+
+RightStroke.Parent =
+    TogetherRight
+
+
+--------------------------------------------------------
+-- 右耳机
+--------------------------------------------------------
+
+local RightHeadphone =
+    LeftHeadphone:
+        Clone()
+
+RightHeadphone.Parent =
+    TogetherRight
+
+
+--------------------------------------------------------
+-- 加号
+--------------------------------------------------------
+
+local TogetherPlus =
+    Instance.new(
+        "TextLabel"
+    )
+
+TogetherPlus.BackgroundTransparency =
+    1
+
+TogetherPlus.Size =
+    UDim2.fromScale(
+        1,
+        1
+    )
+
+TogetherPlus.Font =
+    Enum.Font.GothamMedium
+
+TogetherPlus.Text =
+    "+"
+
+TogetherPlus.TextSize =
+    32
+
+TogetherPlus.TextColor3 =
+    Color3.fromRGB(
+        235,
+        224,
+        228
+    )
+
+TogetherPlus.ZIndex =
+    3
+
+TogetherPlus.Parent =
+    TogetherRight
+
+
+--------------------------------------------------------
+-- 两侧连接线
+--------------------------------------------------------
+
+local HeartLineLeft =
+    Instance.new(
+        "Frame"
+    )
+
+HeartLineLeft.BorderSizePixel =
+    0
+
+HeartLineLeft.BackgroundColor3 =
+    Color3.fromRGB(
+        177,
+        22,
+        43
+    )
+
+HeartLineLeft.BackgroundTransparency =
+    0.25
+
+HeartLineLeft.Position =
+    UDim2.fromOffset(
+        102,
+        53
+    )
+
+HeartLineLeft.Size =
+    UDim2.new(
+        0.5,
+        -120,
+        0,
+        2
+    )
+
+HeartLineLeft.Parent =
+    TogetherPanel
+
+local HeartLineRight =
+    HeartLineLeft:
+        Clone()
+
+HeartLineRight.AnchorPoint =
+    Vector2.new(
+        1,
+        0
+    )
+
+HeartLineRight.Position =
+    UDim2.new(
+        1,
+        -102,
+        0,
+        53
+    )
+
+HeartLineRight.Parent =
+    TogetherPanel
+
+
+--------------------------------------------------------
+-- 中间心跳
+--------------------------------------------------------
+
+local HeartBeat =
+    Instance.new(
+        "TextLabel"
+    )
+
+HeartBeat.AnchorPoint =
+    Vector2.new(
+        0.5,
+        0.5
+    )
+
+HeartBeat.BackgroundTransparency =
+    1
+
+HeartBeat.Position =
+    UDim2.new(
+        0.5,
+        0,
+        0,
+        54
+    )
+
+HeartBeat.Size =
+    UDim2.fromOffset(
+        72,
+        30
+    )
+
+HeartBeat.Font =
+    Enum.Font.GothamBold
+
+HeartBeat.Text =
+    "╱╲ ♥ ╱╲"
+
+HeartBeat.TextSize =
+    16
+
+HeartBeat.TextColor3 =
+    Color3.fromRGB(
+        231,
+        42,
+        66
+    )
+
+HeartBeat.TextTransparency =
+    0.58
+
+HeartBeat.Parent =
+    TogetherPanel
+
+local HeartScale =
+    Instance.new(
+        "UIScale"
+    )
+
+HeartScale.Parent =
+    HeartBeat
+
+
+--------------------------------------------------------
+-- 状态
+--------------------------------------------------------
+
+local TogetherStatus =
+    Instance.new(
+        "TextLabel"
+    )
+
+TogetherStatus.BackgroundTransparency =
+    1
+
+TogetherStatus.Position =
+    UDim2.fromOffset(
+        10,
+        98
+    )
+
+TogetherStatus.Size =
+    UDim2.new(
+        1,
+        -20,
+        0,
+        22
+    )
+
+TogetherStatus.Font =
+    Enum.Font.GothamMedium
+
+TogetherStatus.Text =
+    "开启一起听后，点击右侧 + 邀请"
+
+TogetherStatus.TextSize =
+    12
+
+TogetherStatus.TextColor3 =
+    Color3.fromRGB(
+        180,
+        168,
+        175
+    )
+
+TogetherStatus.Parent =
+    TogetherPanel
+
+
+--------------------------------------------------------
+-- 玩家邀请列表
+--------------------------------------------------------
+
+local InviteList =
+    Instance.new(
+        "ScrollingFrame"
+    )
+
+InviteList.BackgroundTransparency =
+    1
+
+InviteList.BorderSizePixel =
+    0
+
+InviteList.Position =
+    UDim2.fromOffset(
+        8,
+        126
+    )
+
+InviteList.Size =
+    UDim2.new(
+        1,
+        -16,
+        0,
+        54
+    )
+
+InviteList.CanvasSize =
+    UDim2.new(
+        0,
+        0,
+        0,
+        0
+    )
+
+InviteList.AutomaticCanvasSize =
+    Enum.AutomaticSize.X
+
+InviteList.ScrollBarThickness =
+    2
+
+InviteList.ScrollingDirection =
+    Enum.ScrollingDirection.X
+
+InviteList.Visible =
+    false
+
+InviteList.Parent =
+    TogetherPanel
+
+local InviteLayout =
+    Instance.new(
+        "UIListLayout"
+    )
+
+InviteLayout.FillDirection =
+    Enum.FillDirection.Horizontal
+
+InviteLayout.Padding =
+    UDim.new(
+        0,
+        6
+    )
+
+InviteLayout.Parent =
+    InviteList
+
+
+--------------------------------------------------------
+-- 加入 Obsidian
+--------------------------------------------------------
+
+MusicRight:
+    AddUIPassthrough(
+        "MusicTogetherPanel",
+
+        {
+            Instance =
+                TogetherPanel,
+
+            Height =
+                190,
+        }
+    )
+
+
+--------------------------------------------------------
+-- 更新头像
+--------------------------------------------------------
+
+CTX.TogetherUpdatePanel =
+    function()
+
+        local Enabled =
+            CTX.TogetherListen.Enabled
+
+        if Enabled then
+
+            TogetherLeft.Image =
+                "rbxthumb://type=AvatarHeadShot&id="
+                ..
+                tostring(
+                    CTX.LocalPlayer.UserId
+                )
+                ..
+                "&w=150&h=150"
+
+        else
+
+            TogetherLeft.Image =
+                ""
+        end
+
+        local Partner =
+            CTX.TogetherListen.Following
+            or
+            CTX.TogetherListen.SessionPeer
+
+        if Partner then
+
+            TogetherRight.Image =
+                "rbxthumb://type=AvatarHeadShot&id="
+                ..
+                tostring(
+                    Partner
+                )
+                ..
+                "&w=150&h=150"
+
+            TogetherPlus.Visible =
+                false
+
+            local Player =
+                CTX.Players:
+                    GetPlayerByUserId(
+                        Partner
+                    )
+
+            TogetherStatus.Text =
+                "正在与 "
+                ..
+                (
+                    Player
+                    and
+                    Player.DisplayName
+                    or
+                    "玩家"
+                )
+                ..
+                " 一起听"
+
+            HeartBeat.TextTransparency =
+                0
+
+            HeartLineLeft.BackgroundTransparency =
+                0
+
+            HeartLineRight.BackgroundTransparency =
+                0
+
+        else
+
+            TogetherRight.Image =
+                ""
+
+            TogetherPlus.Visible =
+                true
+
+            HeartBeat.TextTransparency =
+                0.58
+
+            HeartLineLeft.BackgroundTransparency =
+                0.55
+
+            HeartLineRight.BackgroundTransparency =
+                0.55
+
+            TogetherStatus.Text =
+                Enabled
+                and
+                "点击右侧 + 邀请同服 CART3R 用户"
+                or
+                "请先开启一起听"
+        end
+    end
+
+
+--------------------------------------------------------
+-- 刷新同服 CART3R 玩家
+--------------------------------------------------------
+
+CTX.TogetherRefreshInviteList =
+    function()
+
+        for _,
+            Child
+        in ipairs(
+            InviteList:
+                GetChildren()
+        )
+        do
+
+            if
+                Child:IsA(
+                    "TextButton"
+                )
+            then
+
+                Child:
+                    Destroy()
+            end
+        end
+
+        local Count =
+            0
+
+        for UserId,
+            Peer
+        in pairs(
+            CTX.TogetherListen.Peers
+        )
+        do
+
+            if
+                UserId
+                ~=
+                CTX.LocalPlayer.UserId
+                and
+                os.clock()
+                -
+                (
+                    Peer.received
+                    or
+                    0
+                )
+                <
+                8
+            then
+
+                local Player =
+                    CTX.Players:
+                        GetPlayerByUserId(
+                            UserId
+                        )
+
+                if Player then
+
+                    Count +=
+                        1
+
+                    local Button =
+                        Instance.new(
+                            "TextButton"
+                        )
+
+                    Button.AutoButtonColor =
+                        false
+
+                    Button.BackgroundColor3 =
+                        Color3.fromRGB(
+                            28,
+                            18,
+                            22
+                        )
+
+                    Button.Size =
+                        UDim2.fromOffset(
+                            112,
+                            44
+                        )
+
+                    Button.Font =
+                        Enum.Font.GothamMedium
+
+                    Button.TextSize =
+                        12
+
+                    Button.TextColor3 =
+                        Color3.fromRGB(
+                            240,
+                            230,
+                            234
+                        )
+
+                    Button.Text =
+                        Player.DisplayName
+
+                    Button.Parent =
+                        InviteList
+
+                    local Corner =
+                        Instance.new(
+                            "UICorner"
+                        )
+
+                    Corner.CornerRadius =
+                        UDim.new(
+                            0,
+                            10
+                        )
+
+                    Corner.Parent =
+                        Button
+
+                    Button.MouseButton1Click:
+                        Connect(
+                            function()
+
+                                InviteList.Visible =
+                                    false
+
+                                CTX.TogetherInvite(
+                                    UserId
+                                )
+                            end
+                        )
+                end
+            end
+        end
+
+        if Count == 0 then
+
+            local Empty =
+                Instance.new(
+                    "TextButton"
+                )
+
+            Empty.AutoButtonColor =
+                false
+
+            Empty.BackgroundTransparency =
+                1
+
+            Empty.Size =
+                UDim2.fromOffset(
+                    230,
+                    44
+                )
+
+            Empty.Font =
+                Enum.Font.GothamMedium
+
+            Empty.Text =
+                "暂时没有检测到其他 CART3R 用户"
+
+            Empty.TextSize =
+                12
+
+            Empty.TextColor3 =
+                Color3.fromRGB(
+                    155,
+                    145,
+                    150
+                )
+
+            Empty.Parent =
+                InviteList
+        end
+    end
+
+
+--------------------------------------------------------
+-- 点击 +
+--------------------------------------------------------
+
+TogetherRight.MouseButton1Click:
+    Connect(
+        function()
+
+            if
+                not CTX.TogetherListen.Enabled
+            then
+
+                CTX.Notify(
+                    "一起听",
+                    "请先开启一起听",
+                    "info",
+                    3
+                )
+
+                return
+            end
+
+            if
+                CTX.TogetherListen.Following
+                or
+                CTX.TogetherListen.SessionPeer
+            then
+                return
+            end
+
+            CTX.TogetherRefreshInviteList()
+
+            InviteList.Visible =
+                not InviteList.Visible
+        end
+    )
+
+
+--------------------------------------------------------
+-- 心跳动画
+--------------------------------------------------------
+
+task.spawn(
+    function()
+
+        while
+            not CTX.Unloaded
+            and
+            not Library.Unloaded
+        do
+
+            local Partner =
+                CTX.TogetherListen.Following
+                or
+                CTX.TogetherListen.SessionPeer
+
+            if Partner then
+
+                CTX.TweenService:
+                    Create(
+                        HeartScale,
+
+                        TweenInfo.new(
+                            0.18,
+                            Enum.EasingStyle.Quad,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Scale =
+                                1.16,
+                        }
+                    ):
+                    Play()
+
+                task.wait(
+                    0.18
+                )
+
+                CTX.TweenService:
+                    Create(
+                        HeartScale,
+
+                        TweenInfo.new(
+                            0.28,
+                            Enum.EasingStyle.Quad,
+                            Enum.EasingDirection.Out
+                        ),
+
+                        {
+                            Scale =
+                                1,
+                        }
+                    ):
+                    Play()
+
+                task.wait(
+                    0.48
+                )
+
+            else
+
+                HeartScale.Scale =
+                    1
+
+                task.wait(
+                    0.5
+                )
+            end
+        end
+    end
+)
+
+
+--------------------------------------------------------
+-- 开启一起听
+--------------------------------------------------------
+
 MusicRight:
     AddToggle(
         "MusicTogetherEnabled",
 
         {
             Text =
-                "启用附近一起听",
+                "开启一起听",
 
             Default =
                 false,
@@ -35864,38 +37919,79 @@ MusicRight:
             Callback =
                 function(Value)
 
+                    if
+                        not Value
+                        and
+                        (
+                            CTX.TogetherListen.Following
+                            or
+                            CTX.TogetherListen.SessionPeer
+                        )
+                    then
+
+                        CTX.TogetherLeave(
+                            "已关闭一起听",
+                            true
+                        )
+                    end
+
                     CTX.TogetherListen.Enabled =
-                        Value == true
+                        Value
+                        ==
+                        true
 
-                    if not Value then
+                    if Value then
 
-                        CTX.TogetherListen.Following =
+                        CTX.TogetherListen.LastMessageId =
                             nil
 
                         CTX.TogetherListen.Peers =
                             {}
 
-                        CTX.TogetherClosePopup()
+                        CTX.TogetherListen.LastHeartbeat =
+                            0
+
+                        CTX.TogetherListen.LastPoll =
+                            0
+
+                        CTX.TogetherHeartbeat()
 
                         CTX.Notify(
                             "一起听",
-                            "已关闭附近发现",
+                            "已开启，点击右侧 + 邀请同服务器 CART3R 用户",
                             "headphones",
-                            3
+                            4
                         )
 
                     else
 
+                        CTX.TogetherListen.Peers =
+                            {}
+
+                        InviteList.Visible =
+                            false
+
+                        CTX.TogetherClosePopup(
+                            true
+                        )
+
                         CTX.Notify(
                             "一起听",
-                            "已开启，靠近其他 CART3R 用户会出现邀请",
+                            "已关闭一起听",
                             "headphones",
-                            4
+                            3
                         )
                     end
+
+                    CTX.TogetherUpdatePanel()
                 end,
         }
     )
+
+
+--------------------------------------------------------
+-- 参与者控制
+--------------------------------------------------------
 
 MusicRight:
     AddToggle(
@@ -35903,7 +37999,7 @@ MusicRight:
 
         {
             Text =
-                "允许参与者切歌/暂停",
+                "允许对方暂停 / 切歌 / 点歌",
 
             Default =
                 true,
@@ -35912,60 +38008,35 @@ MusicRight:
                 function(Value)
 
                     CTX.TogetherListen.AllowGuestControl =
-                        Value == true
+                        Value
+                        ==
+                        true
                 end,
         }
     )
 
-MusicRight:
-    AddSlider(
-        "MusicTogetherRadius",
 
-        {
-            Text =
-                "附近发现距离",
-
-            Default =
-                20,
-
-            Min =
-                8,
-
-            Max =
-                40,
-
-            Rounding =
-                0,
-
-            Suffix =
-                " Stud",
-
-            Callback =
-                function(Value)
-
-                    CTX.TogetherListen.Radius =
-                        tonumber(Value)
-                        or
-                        20
-                end,
-        }
-    )
+--------------------------------------------------------
+-- 退出
+--------------------------------------------------------
 
 MusicRight:
     AddButton({
         Text =
-            "退出当前一起听",
+            "结束 / 退出一起听",
 
         Func =
             function()
 
                 if
                     not CTX.TogetherListen.Following
+                    and
+                    not CTX.TogetherListen.SessionPeer
                 then
 
                     CTX.Notify(
                         "一起听",
-                        "当前没有加入别人的会话",
+                        "当前没有正在进行的一起听",
                         "info",
                         3
                     )
@@ -35973,17 +38044,14 @@ MusicRight:
                     return
                 end
 
-                CTX.TogetherListen.Following =
-                    nil
-
-                CTX.Notify(
-                    "一起听",
+                CTX.TogetherLeave(
                     "已退出一起听，你现在恢复独立播放",
-                    "headphones",
-                    3
+                    false
                 )
             end,
     })
+
+CTX.TogetherUpdatePanel()
 
         --------------------------------------------------------
         -- RENDER LOOP
