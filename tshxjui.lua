@@ -4020,6 +4020,180 @@ CART3R_Module(
                     ):
                     Play()
 
+--------------------------------------------------------
+                -- 真正神威空间折射
+                --
+                -- Glass 会直接折射后方 3D 场景
+                -- 手机不支持时自动作为普通透明空间层存在
+                --------------------------------------------------------
+
+                local KamuiDistortionLenses =
+                    {}
+
+
+                local function CreateKamuiDistortionLens(
+                    Name,
+                    Size,
+                    Transparency
+                )
+
+                    local Lens =
+                        Instance.new(
+                            "Part"
+                        )
+
+
+                    Lens.Name =
+                        Name
+
+
+                    Lens.Shape =
+                        Enum.PartType.Ball
+
+
+                    Lens.Size =
+                        Size
+
+
+                    Lens.Material =
+                        Enum.Material.Glass
+
+
+                    Lens.Color =
+                        Color3.fromRGB(
+                            28,
+                            12,
+                            42
+                        )
+
+
+                    Lens.Transparency =
+                        Transparency
+
+
+                    Lens.Reflectance =
+                        0
+
+
+                    Lens.Anchored =
+                        true
+
+
+                    Lens.CanCollide =
+                        false
+
+
+                    Lens.CanTouch =
+                        false
+
+
+                    Lens.CanQuery =
+                        false
+
+
+                    Lens.CastShadow =
+                        false
+
+
+                    Lens.Massless =
+                        true
+
+
+                    Lens.CFrame =
+                        VortexCenter.CFrame
+
+
+                    Lens.Parent =
+                        Effects
+
+
+                    ----------------------------------------------------
+                    -- Glass distortion 激活辅助
+                    ----------------------------------------------------
+
+                    local Highlight =
+                        Instance.new(
+                            "Highlight"
+                        )
+
+
+                    Highlight.Name =
+                        "CART3R_KAMUI_REFRACTION"
+
+
+                    Highlight.FillTransparency =
+                        1
+
+
+                    Highlight.OutlineTransparency =
+                        1
+
+
+                    Highlight.DepthMode =
+                        Enum.HighlightDepthMode.AlwaysOnTop
+
+
+                    Highlight.Parent =
+                        Lens
+
+
+                    table.insert(
+                        KamuiDistortionLenses,
+                        Lens
+                    )
+
+
+                    return Lens
+                end
+
+
+                --------------------------------------------------------
+                -- 多层折射壳
+                --
+                -- 不做一个超大玻璃球
+                -- 避免遮掉太多粒子
+                --------------------------------------------------------
+
+                local DistortionLens1 =
+                    CreateKamuiDistortionLens(
+                        "CART3R_KAMUI_DISTORT_1",
+
+                        Vector3.new(
+                            4.15,
+                            4.15,
+                            0.46
+                        ),
+
+                        0.93
+                    )
+
+
+                local DistortionLens2 =
+                    CreateKamuiDistortionLens(
+                        "CART3R_KAMUI_DISTORT_2",
+
+                        Vector3.new(
+                            3.15,
+                            3.65,
+                            0.32
+                        ),
+
+                        0.95
+                    )
+
+
+                local DistortionLens3 =
+                    CreateKamuiDistortionLens(
+                        "CART3R_KAMUI_DISTORT_3",
+
+                        Vector3.new(
+                            2.15,
+                            2.65,
+                            0.22
+                        ),
+
+                        0.97
+                    )
 
                 --------------------------------------------------------
                 -- 屏幕空间扭曲氛围
@@ -4935,6 +5109,263 @@ CART3R_Module(
                                         0.28
                                     )
 
+------------------------------------------------
+                                -- 真正空间折射层
+                                ------------------------------------------------
+
+                                if
+                                    DistortionLens1
+                                    and
+                                    DistortionLens1.Parent
+                                then
+
+                                    local WarpPulse =
+                                        0.82
+                                        +
+                                        Pulse
+                                        *
+                                        0.28
+
+
+                                    local WarpTwist =
+                                        math.sin(
+                                            Time
+                                            *
+                                            3.8
+                                        )
+
+
+                                    DistortionLens1.CFrame =
+                                        VortexCenter.CFrame
+                                        *
+                                        CFrame.new(
+                                            WarpTwist
+                                            *
+                                            0.16,
+
+                                            math.cos(
+                                                Time
+                                                *
+                                                3.2
+                                            )
+                                            *
+                                            0.10,
+
+                                            0
+                                        )
+                                        *
+                                        CFrame.Angles(
+                                            0,
+
+                                            math.rad(
+                                                WarpTwist
+                                                *
+                                                14
+                                            ),
+
+                                            Time
+                                            *
+                                            0.72
+                                        )
+
+
+                                    DistortionLens1.Size =
+                                        Vector3.new(
+                                            4.15
+                                            *
+                                            WarpPulse
+                                            *
+                                            Remain,
+
+                                            4.15
+                                            *
+                                            (
+                                                1.10
+                                                -
+                                                Pulse
+                                                *
+                                                0.14
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                0.34
+                                                +
+                                                Pulse
+                                                *
+                                                0.28
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
+
+
+                                if
+                                    DistortionLens2
+                                    and
+                                    DistortionLens2.Parent
+                                then
+
+                                    local Warp2 =
+                                        math.sin(
+                                            Time
+                                            *
+                                            5.1
+                                            +
+                                            1.7
+                                        )
+
+
+                                    DistortionLens2.CFrame =
+                                        VortexCenter.CFrame
+                                        *
+                                        CFrame.new(
+                                            Warp2
+                                            *
+                                            -0.18,
+
+                                            math.cos(
+                                                Time
+                                                *
+                                                4.4
+                                            )
+                                            *
+                                            0.13,
+
+                                            -0.06
+                                        )
+                                        *
+                                        CFrame.Angles(
+                                            math.rad(
+                                                Warp2
+                                                *
+                                                11
+                                            ),
+
+                                            0,
+
+                                            -
+                                            Time
+                                            *
+                                            0.95
+                                        )
+
+
+                                    DistortionLens2.Size =
+                                        Vector3.new(
+                                            (
+                                                2.85
+                                                +
+                                                Pulse
+                                                *
+                                                0.55
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                3.85
+                                                -
+                                                Pulse
+                                                *
+                                                0.60
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                0.22
+                                                +
+                                                Pulse
+                                                *
+                                                0.25
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
+
+
+                                if
+                                    DistortionLens3
+                                    and
+                                    DistortionLens3.Parent
+                                then
+
+                                    local CoreWarp =
+                                        math.sin(
+                                            Time
+                                            *
+                                            7.4
+                                        )
+
+
+                                    DistortionLens3.CFrame =
+                                        VortexCenter.CFrame
+                                        *
+                                        CFrame.new(
+                                            CoreWarp
+                                            *
+                                            0.11,
+
+                                            -
+                                            CoreWarp
+                                            *
+                                            0.08,
+
+                                            -0.11
+                                        )
+                                        *
+                                        CFrame.Angles(
+                                            0,
+
+                                            math.rad(
+                                                CoreWarp
+                                                *
+                                                22
+                                            ),
+
+                                            Time
+                                            *
+                                            1.35
+                                        )
+
+
+                                    DistortionLens3.Size =
+                                        Vector3.new(
+                                            (
+                                                1.75
+                                                +
+                                                Pulse
+                                                *
+                                                0.64
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                2.55
+                                                -
+                                                Pulse
+                                                *
+                                                0.52
+                                            )
+                                            *
+                                            Remain,
+
+                                            (
+                                                0.16
+                                                +
+                                                Pulse
+                                                *
+                                                0.32
+                                            )
+                                            *
+                                            Remain
+                                        )
+                                end
 
                                 ------------------------------------------------
                                 -- 黑色核心不断变形
@@ -5502,6 +5933,176 @@ CART3R_Module(
                             end
                         )
 
+--------------------------------------------------------
+                -- 神威保险
+                --
+                -- 无论后面的演出哪里报错
+                -- 最迟都会恢复人物并停止神威
+                --------------------------------------------------------
+
+                local KamuiWatchdogFinished =
+                    false
+
+
+                task.delay(
+                    12,
+
+                    function()
+
+                        if
+                            KamuiWatchdogFinished
+                        then
+
+                            return
+                        end
+
+
+                        if SpiralConnection then
+
+                            SpiralConnection:
+                                Disconnect()
+
+                            SpiralConnection =
+                                nil
+                        end
+
+
+                        for Part,
+                            Transparency
+                        in pairs(
+                            SavedParts
+                        ) do
+
+                            if
+                                Part
+                                and
+                                Part.Parent
+                            then
+
+                                Part.LocalTransparencyModifier =
+                                    Transparency
+                            end
+                        end
+
+
+                        for Decal,
+                            Transparency
+                        in pairs(
+                            SavedDecals
+                        ) do
+
+                            if
+                                Decal
+                                and
+                                Decal.Parent
+                            then
+
+                                Decal.Transparency =
+                                    Transparency
+                            end
+                        end
+
+
+                        for Motor,
+                            Transform
+                        in pairs(
+                            SavedMotors
+                        ) do
+
+                            if
+                                Motor
+                                and
+                                Motor.Parent
+                            then
+
+                                Motor.Transform =
+                                    Transform
+                            end
+                        end
+
+
+                        Camera.CameraType =
+                            OriginalCameraType
+
+
+                        if
+                            OriginalCameraSubject
+                            and
+                            OriginalCameraSubject.Parent
+                        then
+
+                            Camera.CameraSubject =
+                                OriginalCameraSubject
+
+                        else
+
+                            Camera.CameraSubject =
+                                Humanoid
+                        end
+
+
+                        Camera.FieldOfView =
+                            OriginalFOV
+
+
+                        if PlayerControls then
+
+                            pcall(
+                                function()
+
+                                    PlayerControls:
+                                        Enable()
+
+                                end
+                            )
+                        end
+
+
+                        if
+                            Effects
+                            and
+                            Effects.Parent
+                        then
+
+                            Effects:
+                                Destroy()
+                        end
+
+
+                        if
+                            Blur
+                            and
+                            Blur.Parent
+                        then
+
+                            Blur:
+                                Destroy()
+                        end
+
+
+                        if
+                            ColorEffect
+                            and
+                            ColorEffect.Parent
+                        then
+
+                            ColorEffect:
+                                Destroy()
+                        end
+
+
+                        if
+                            Marker
+                            and
+                            Marker.Parent
+                        then
+
+                            Marker:
+                                Destroy()
+                        end
+
+                    end
+                )
 
                 --------------------------------------------------------
                 -- 第一段相机推进
@@ -5539,872 +6140,1797 @@ CART3R_Module(
                 task.wait(
                     0.48
                 )
-
-
+                
+--------------------------------------------------------
+                -- 神威完整人物时空间扭曲
+                --
+                -- 真人只隐藏
+                -- 完整 Visual Rig 负责神威形变
+                --
+                -- 右侧身体先被神威抓住
+                -- 然后向躯干 / 头 / 腿扩散
                 --------------------------------------------------------
-                -- 本地神威视觉人物
-                -- 人物围绕固定空间中心扭曲
-                --------------------------------------------------------
 
-                local KamuiVisualParts =
+                local VisualCharacter =
+                    nil
+
+
+                local VisualTrails =
                     {}
 
 
-                --------------------------------------------------------
-                -- 关键：
-                -- 人物使用固定坐标系
-                -- 不继承 VortexCenter 自己的旋转
-                --------------------------------------------------------
-
-                local CharacterWarpCFrame =
-                    VortexBaseCFrame
+                local VisualMotorBase =
+                    {}
 
 
+                local VisualTransparency =
+                    {}
+
+
+                local VisualDecalTransparency =
+                    {}
+
+
+                local VisualRoot =
+                    nil
+
+
                 --------------------------------------------------------
-                -- 创建视觉人物
+                -- 无论视觉人物有没有成功
+                -- 这一段结束后都必须恢复真人
                 --------------------------------------------------------
 
-                for Index,
-                    Source
-                in ipairs(
-                    RevealParts
+                local VisualWarpSuccess =
+                    false
+
+
+                --------------------------------------------------------
+                -- Clone 前暂时恢复脸
+                --
+                -- 真人身体仍然被 LocalTransparencyModifier 隐藏
+                -- 所以这里不会闪出来
+                --------------------------------------------------------
+
+                for Decal,
+                    Transparency
+                in pairs(
+                    SavedDecals
                 ) do
 
                     if
-                        Source
+                        Decal
                         and
-                        Source.Parent
+                        Decal.Parent
                     then
 
-                        local Success,
-                            Visual =
-                            pcall(
-                                function()
-
-                                    local Clone =
-                                        Source:
-                                            Clone()
+                        Decal.Transparency =
+                            Transparency
+                    end
+                end
 
 
-                                    Clone.Name =
-                                        "CART3R_KAMUI_VISUAL"
+                --------------------------------------------------------
+                -- 完整复制角色
+                --------------------------------------------------------
+
+                local OldArchivable =
+                    Character.Archivable
 
 
-                                    Clone.Anchored =
-                                        true
-
-                                    Clone.CanCollide =
-                                        false
-
-                                    Clone.CanTouch =
-                                        false
-
-                                    Clone.CanQuery =
-                                        false
-
-                                    Clone.CastShadow =
-                                        false
+                Character.Archivable =
+                    true
 
 
-                                    Clone.LocalTransparencyModifier =
-                                        0
+                local CloneSuccess,
+                    CloneResult =
+                    pcall(
+                        function()
+
+                            return Character:
+                                Clone()
+
+                        end
+                    )
 
 
-                                    ------------------------------------------------
-                                    -- 删除连接
-                                    -- 保留原人物纹理 / 脸
-                                    ------------------------------------------------
-
-                                    for _,
-                                        Object
-                                    in ipairs(
-                                        Clone:
-                                            GetDescendants()
-                                    ) do
-
-                                        if
-                                            Object:IsA(
-                                                "Motor6D"
-                                            )
-                                            or
-                                            Object:IsA(
-                                                "JointInstance"
-                                            )
-                                            or
-                                            Object:IsA(
-                                                "WeldConstraint"
-                                            )
-                                        then
-
-                                            Object:
-                                                Destroy()
-                                        end
-                                    end
+                Character.Archivable =
+                    OldArchivable
 
 
-                                    Clone.Parent =
-                                        Effects
+                --------------------------------------------------------
+                -- 真人脸立刻重新隐藏
+                --------------------------------------------------------
+
+                for Decal,
+                    _
+                in pairs(
+                    SavedDecals
+                ) do
+
+                    if
+                        Decal
+                        and
+                        Decal.Parent
+                    then
+
+                        Decal.Transparency =
+                            1
+                    end
+                end
 
 
-                                    return Clone
-                                end
+                if
+                    CloneSuccess
+                    and
+                    CloneResult
+                then
+
+                    VisualCharacter =
+                        CloneResult
+
+
+                    VisualCharacter.Name =
+                        "CART3R_KAMUI_VISUAL"
+
+
+                    VisualCharacter.Parent =
+                        Effects
+
+
+                    ----------------------------------------------------
+                    -- 删除视觉替身内部脚本
+                    --
+                    -- 防止 Animate / LocalScript 抢 Motor6D.Transform
+                    ----------------------------------------------------
+
+                    for _,
+                        Object
+                    in ipairs(
+                        VisualCharacter:
+                            GetDescendants()
+                    ) do
+
+                        if
+                            Object:IsA(
+                                "Script"
+                            )
+                            or
+                            Object:IsA(
+                                "LocalScript"
+                            )
+                            or
+                            Object:IsA(
+                                "ModuleScript"
+                            )
+                        then
+
+                            Object:
+                                Destroy()
+                        end
+                    end
+
+
+                    ----------------------------------------------------
+                    -- 视觉 Humanoid
+                    ----------------------------------------------------
+
+                    local VisualHumanoid =
+                        VisualCharacter:
+                            FindFirstChildOfClass(
+                                "Humanoid"
                             )
 
 
-                        if
-                            Success
-                            and
-                            Visual
-                        then
+                    if VisualHumanoid then
 
-                            ------------------------------------------------
-                            -- Head 不生成残影
-                            -- 防止脸被黑影覆盖
-                            ------------------------------------------------
+                        VisualHumanoid.AutoRotate =
+                            false
 
-                            local Ghost =
-                                nil
 
+                        VisualHumanoid.PlatformStand =
+                            true
+
+
+                        local Animator =
+                            VisualHumanoid:
+                                FindFirstChildOfClass(
+                                    "Animator"
+                                )
+
+
+                        if Animator then
+
+                            Animator:
+                                Destroy()
+                        end
+                    end
+
+
+                    ----------------------------------------------------
+                    -- 找视觉 Root
+                    ----------------------------------------------------
+
+                    VisualRoot =
+                        VisualCharacter:
+                            FindFirstChild(
+                                "HumanoidRootPart"
+                            )
+
+
+                    if VisualRoot then
+
+                        VisualCharacter.PrimaryPart =
+                            VisualRoot
+
+
+                        ------------------------------------------------
+                        -- 整个 Visual Rig 只锚 Root
+                        ------------------------------------------------
+
+                        for _,
+                            Object
+                        in ipairs(
+                            VisualCharacter:
+                                GetDescendants()
+                        ) do
 
                             if
-                                Source.Name
-                                ~=
-                                "Head"
+                                Object:IsA(
+                                    "BasePart"
+                                )
                             then
 
-                                local GhostSuccess,
-                                    GhostClone =
-                                    pcall(
-                                        function()
-
-                                            local Clone =
-                                                Visual:
-                                                    Clone()
+                                VisualTransparency[
+                                    Object
+                                ] =
+                                    Object.Transparency
 
 
-                                            Clone.Name =
-                                                "CART3R_KAMUI_GHOST"
+                                Object.LocalTransparencyModifier =
+                                    0
 
 
-                                            Clone.Transparency =
-                                                0.90
+                                Object.CanCollide =
+                                    false
 
 
-                                            Clone.CastShadow =
-                                                false
+                                Object.CanTouch =
+                                    false
 
 
-                                            ------------------------------------------------
-                                            -- 残影保留人物颜色
-                                            -- 不再使用纯黑
-                                            ------------------------------------------------
-
-                                            Clone.Color =
-                                                Source.Color
+                                Object.CanQuery =
+                                    false
 
 
-                                            Clone.Material =
-                                                Source.Material
+                                Object.CastShadow =
+                                    false
 
 
-                                            ------------------------------------------------
-                                            -- 只去掉残影上的脸 / 图案
-                                            ------------------------------------------------
-
-                                            for _,
-                                                Object
-                                            in ipairs(
-                                                Clone:
-                                                    GetDescendants()
-                                            ) do
-
-                                                if
-                                                    Object:IsA(
-                                                        "Decal"
-                                                    )
-                                                    or
-                                                    Object:IsA(
-                                                        "Texture"
-                                                    )
-                                                then
-
-                                                    Object:
-                                                        Destroy()
-                                                end
-                                            end
+                                Object.Massless =
+                                    true
 
 
-                                            Clone.Parent =
-                                                Effects
+                                Object.Anchored =
+                                    false
 
 
-                                            return Clone
-                                        end
-                                    )
+                            elseif
+                                Object:IsA(
+                                    "Decal"
+                                )
+                                or
+                                Object:IsA(
+                                    "Texture"
+                                )
+                            then
+
+                                VisualDecalTransparency[
+                                    Object
+                                ] =
+                                    Object.Transparency
+                            end
+                        end
 
 
-                                if
-                                    GhostSuccess
-                                then
+                        VisualRoot.Anchored =
+                            true
 
-                                    Ghost =
-                                        GhostClone
-                                end
+
+                        VisualRoot.Transparency =
+                            1
+
+
+                        ------------------------------------------------
+                        -- 保存完整视觉 Rig 的 Motor6D
+                        ------------------------------------------------
+
+                        for _,
+                            Object
+                        in ipairs(
+                            VisualCharacter:
+                                GetDescendants()
+                        ) do
+
+                            if
+                                Object:IsA(
+                                    "Motor6D"
+                                )
+                            then
+
+                                VisualMotorBase[
+                                    Object
+                                ] =
+                                    Object.Transform
+                            end
+                        end
+
+
+                        ------------------------------------------------
+                        -- 给身体加入神威空间 Trail
+                        --
+                        -- Trail 会跟着每个被扭曲的身体部位一起运动
+                        ------------------------------------------------
+
+                        local function CreateKamuiTrail(
+                            Part,
+                            Width
+                        )
+
+                            if
+                                not Part
+                                or
+                                not Part:IsA(
+                                    "BasePart"
+                                )
+                            then
+
+                                return
                             end
 
 
-                            ------------------------------------------------
-                            -- 保存相对固定空间中心的位置
-                            ------------------------------------------------
+                            local AttachmentA =
+                                Instance.new(
+                                    "Attachment"
+                                )
 
-                            local LocalCFrame =
-                                CharacterWarpCFrame:
-                                    ToObjectSpace(
-                                        Source.CFrame
+
+                            AttachmentA.Name =
+                                "CART3R_KAMUI_TRAIL_A"
+
+
+                            AttachmentA.Position =
+                                Vector3.new(
+                                    0,
+                                    Part.Size.Y
+                                    *
+                                    0.32,
+                                    0
+                                )
+
+
+                            AttachmentA.Parent =
+                                Part
+
+
+                            local AttachmentB =
+                                Instance.new(
+                                    "Attachment"
+                                )
+
+
+                            AttachmentB.Name =
+                                "CART3R_KAMUI_TRAIL_B"
+
+
+                            AttachmentB.Position =
+                                Vector3.new(
+                                    0,
+                                    -
+                                    Part.Size.Y
+                                    *
+                                    0.32,
+                                    0
+                                )
+
+
+                            AttachmentB.Parent =
+                                Part
+
+
+                            local Trail =
+                                Instance.new(
+                                    "Trail"
+                                )
+
+
+                            Trail.Name =
+                                "CART3R_KAMUI_BODY_TRAIL"
+
+
+                            Trail.Attachment0 =
+                                AttachmentA
+
+
+                            Trail.Attachment1 =
+                                AttachmentB
+
+
+                            Trail.FaceCamera =
+                                true
+
+
+                            Trail.Lifetime =
+                                0.22
+
+
+                            Trail.MinLength =
+                                0.015
+
+
+                            Trail.LightEmission =
+                                0.42
+
+
+                            Trail.LightInfluence =
+                                0
+
+
+                            Trail.WidthScale =
+                                NumberSequence.new(
+                                    {
+                                        NumberSequenceKeypoint.new(
+                                            0,
+                                            Width
+                                        ),
+
+                                        NumberSequenceKeypoint.new(
+                                            0.45,
+                                            Width
+                                            *
+                                            0.55
+                                        ),
+
+                                        NumberSequenceKeypoint.new(
+                                            1,
+                                            0
+                                        )
+                                    }
+                                )
+
+
+                            Trail.Transparency =
+                                NumberSequence.new(
+                                    {
+                                        NumberSequenceKeypoint.new(
+                                            0,
+                                            0.38
+                                        ),
+
+                                        NumberSequenceKeypoint.new(
+                                            0.5,
+                                            0.64
+                                        ),
+
+                                        NumberSequenceKeypoint.new(
+                                            1,
+                                            1
+                                        )
+                                    }
+                                )
+
+
+                            Trail.Color =
+                                ColorSequence.new(
+                                    Color3.fromRGB(
+                                        82,
+                                        31,
+                                        117
+                                    ),
+
+                                    Color3.fromRGB(
+                                        12,
+                                        4,
+                                        19
                                     )
+                                )
+
+
+                            Trail.Parent =
+                                Part
 
 
                             table.insert(
-                                KamuiVisualParts,
-                                {
-                                    Source =
-                                        Source,
-
-                                    Visual =
-                                        Visual,
-
-                                    Ghost =
-                                        Ghost,
-
-                                    LocalPosition =
-                                        LocalCFrame.Position,
-
-                                    LocalRotation =
-                                        LocalCFrame.Rotation,
-
-                                    OriginalSize =
-                                        Source.Size,
-
-                                    OriginalTransparency =
-                                        Source.Transparency,
-
-                                    Seed =
-                                        Index
-                                        *
-                                        0.67,
-                                }
+                                VisualTrails,
+                                Trail
                             )
                         end
-                    end
-                end
 
 
-                --------------------------------------------------------
-                -- 隐藏真实人物
-                --------------------------------------------------------
+                        ------------------------------------------------
+                        -- R6 / R15 都尽量兼容
+                        ------------------------------------------------
 
-                for Part,
-                    _
-                in pairs(
-                    SavedParts
-                ) do
+                        local TrailParts =
+                            {
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Head"
+                                    ),
 
-                    if
-                        Part
-                        and
-                        Part.Parent
-                    then
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Torso"
+                                    ),
 
-                        Part.LocalTransparencyModifier =
-                            1
-                    end
-                end
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "UpperTorso"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Right Arm"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Left Arm"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Right Leg"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "Left Leg"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "RightUpperArm"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "LeftUpperArm"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "RightUpperLeg"
+                                    ),
+
+                                VisualCharacter:
+                                    FindFirstChild(
+                                        "LeftUpperLeg"
+                                    )
+                            }
 
 
-                --------------------------------------------------------
-                -- 神威扭曲现身
-                --------------------------------------------------------
+                        for _,
+                            Part
+                        in ipairs(
+                            TrailParts
+                        ) do
 
-                local WarpStart =
-                    os.clock()
+                            if Part then
 
-
-                local WarpDuration =
-                    1.55
-
-
-                while
-                    os.clock()
-                    -
-                    WarpStart
-                    <
-                    WarpDuration
-                do
-
-                    local Elapsed =
-                        os.clock()
-                        -
-                        WarpStart
+                                local Width =
+                                    0.48
 
 
-                    local Alpha =
-                        math.clamp(
-                            Elapsed
-                            /
-                            WarpDuration,
-                            0,
-                            1
+                                if
+                                    Part.Name
+                                    ==
+                                    "Torso"
+                                    or
+                                    Part.Name
+                                    ==
+                                    "UpperTorso"
+                                then
+
+                                    Width =
+                                        0.76
+                                end
+
+
+                                CreateKamuiTrail(
+                                    Part,
+                                    Width
+                                )
+                            end
+                        end
+
+
+                        ------------------------------------------------
+                        -- 神威身体局部扭曲函数
+                        --
+                        -- Progress：
+                        -- 0 = 刚进入神威
+                        -- 1 = 完全恢复
+                        ------------------------------------------------
+
+                        local function GetStageStrength(
+                            Progress,
+                            StartTime,
+                            EndTime
                         )
 
+                            local LocalAlpha =
+                                math.clamp(
+                                    (
+                                        Progress
+                                        -
+                                        StartTime
+                                    )
+                                    /
+                                    math.max(
+                                        EndTime
+                                        -
+                                        StartTime,
+                                        0.001
+                                    ),
 
-                    ----------------------------------------------------
-                    -- Smooth Quint
-                    ----------------------------------------------------
-
-                    local Ease =
-                        1
-                        -
-                        (
-                            1
-                            -
-                            Alpha
-                        )
-                        ^
-                        4
-
-
-                    local Strength =
-                        1
-                        -
-                        Ease
-
-
-                    ----------------------------------------------------
-                    -- 每个身体区域沿空间漩涡分布
-                    ----------------------------------------------------
-
-                    for Index,
-                        Data
-                    in ipairs(
-                        KamuiVisualParts
-                    ) do
-
-                        local Visual =
-                            Data.Visual
-
-
-                        if
-                            Visual
-                            and
-                            Visual.Parent
-                        then
-
-                            local Position =
-                                Data.LocalPosition
-
-
-                            local Radius =
-                                math.sqrt(
-                                    Position.X
-                                    *
-                                    Position.X
-                                    +
-                                    Position.Y
-                                    *
-                                    Position.Y
+                                    0,
+                                    1
                                 )
 
 
-                            ------------------------------------------------
-                            -- 原本角度
-                            ------------------------------------------------
-
-                            local BaseAngle =
-                                math.atan2(
-                                    Position.Y,
-                                    Position.X
-                                )
-
-
-                            ------------------------------------------------
-                            -- 神威旋拧
-                            --
-                            -- 不让人物整个旋转
-                            -- 只改变身体各区域的位置
-                            ------------------------------------------------
-
-                            local HeightTwist =
-                                Position.Y
-                                *
-                                0.34
-
-
-                            local TwistAngle =
-                                Strength
-                                *
+                            return
+                                1
+                                -
                                 (
-                                    1.25
-                                    +
-                                    HeightTwist
+                                    1
+                                    -
+                                    LocalAlpha
                                 )
+                                ^
+                                3
+                        end
 
 
-                            TwistAngle +=
-                                math.sin(
-                                    Elapsed
-                                    *
-                                    6
-                                    +
-                                    Data.Seed
-                                )
-                                *
-                                0.055
-                                *
-                                Strength
+                        ------------------------------------------------
+                        -- 不同身体区域有不同的扭曲时间
+                        --
+                        -- 越靠右手越早脱离最大扭曲
+                        -- 腿最后恢复
+                        ------------------------------------------------
+
+                        local function GetMotorWarp(
+                            Motor,
+                            Progress,
+                            Time
+                        )
+
+                            local Name =
+                                Motor.Name
 
 
-                            ------------------------------------------------
-                            -- 初始状态压向漩涡中心
-                            ------------------------------------------------
+                            local StartTime =
+                                0
 
-                            local RadiusScale =
-                                0.18
-                                +
-                                Ease
-                                *
+
+                            local EndTime =
                                 0.82
 
 
-                            local CurrentRadius =
-                                Radius
-                                *
-                                RadiusScale
+                            local Pitch =
+                                0
+
+
+                            local Yaw =
+                                0
+
+
+                            local Roll =
+                                0
+
+
+                            local PullX =
+                                0
+
+
+                            local PullY =
+                                0
+
+
+                            local PullZ =
+                                0
 
 
                             ------------------------------------------------
-                            -- 神威旋涡位置
+                            -- 右肩：
+                            -- 神威最先抓住的位置
                             ------------------------------------------------
 
-                            local Angle =
-                                BaseAngle
-                                +
-                                TwistAngle
+                            if
+                                Name
+                                ==
+                                "Right Shoulder"
+                                or
+                                Name
+                                ==
+                                "RightShoulder"
+                            then
+
+                                StartTime =
+                                    0.05
 
 
-                            local X =
-                                math.cos(
-                                    Angle
+                                EndTime =
+                                    0.70
+
+
+                                Pitch =
+                                    34
+
+
+                                Yaw =
+                                    48
+
+
+                                Roll =
+                                    62
+
+
+                                PullX =
+                                    0.24
+
+
+                                PullY =
+                                    0.06
+
+
+                                PullZ =
+                                    0.52
+
+
+                            ------------------------------------------------
+                            -- 左肩稍晚
+                            ------------------------------------------------
+
+                            elseif
+                                Name
+                                ==
+                                "Left Shoulder"
+                                or
+                                Name
+                                ==
+                                "LeftShoulder"
+                            then
+
+                                StartTime =
+                                    0.16
+
+
+                                EndTime =
+                                    0.76
+
+
+                                Pitch =
+                                    -21
+
+
+                                Yaw =
+                                    -31
+
+
+                                Roll =
+                                    -41
+
+
+                                PullX =
+                                    -0.13
+
+
+                                PullY =
+                                    -0.03
+
+
+                                PullZ =
+                                    0.27
+
+
+                            ------------------------------------------------
+                            -- Root / 躯干：
+                            -- 身体中心像被空间卷成 S 型
+                            ------------------------------------------------
+
+                            elseif
+                                Name
+                                ==
+                                "RootJoint"
+                                or
+                                Name
+                                ==
+                                "Root"
+                            then
+
+                                StartTime =
+                                    0.12
+
+
+                                EndTime =
+                                    0.83
+
+
+                                Pitch =
+                                    -18
+
+
+                                Yaw =
+                                    -35
+
+
+                                Roll =
+                                    39
+
+
+                                PullX =
+                                    0.11
+
+
+                                PullY =
+                                    0.04
+
+
+                                PullZ =
+                                    0.42
+
+
+                            elseif
+                                Name
+                                ==
+                                "Waist"
+                            then
+
+                                StartTime =
+                                    0.15
+
+
+                                EndTime =
+                                    0.84
+
+
+                                Pitch =
+                                    13
+
+
+                                Yaw =
+                                    -29
+
+
+                                Roll =
+                                    34
+
+
+                                PullZ =
+                                    0.24
+
+
+                            ------------------------------------------------
+                            -- 头：
+                            -- 不要过度拧，避免看起来像断脖子
+                            ------------------------------------------------
+
+                            elseif
+                                Name
+                                ==
+                                "Neck"
+                            then
+
+                                StartTime =
+                                    0.22
+
+
+                                EndTime =
+                                    0.79
+
+
+                                Pitch =
+                                    -11
+
+
+                                Yaw =
+                                    24
+
+
+                                Roll =
+                                    -18
+
+
+                                PullX =
+                                    0.04
+
+
+                                PullY =
+                                    0.05
+
+
+                                PullZ =
+                                    0.12
+
+
+                            ------------------------------------------------
+                            -- 右腿
+                            ------------------------------------------------
+
+                            elseif
+                                Name
+                                ==
+                                "Right Hip"
+                                or
+                                Name
+                                ==
+                                "RightHip"
+                            then
+
+                                StartTime =
+                                    0.27
+
+
+                                EndTime =
+                                    0.91
+
+
+                                Pitch =
+                                    -24
+
+
+                                Yaw =
+                                    19
+
+
+                                Roll =
+                                    29
+
+
+                                PullX =
+                                    0.08
+
+
+                                PullY =
+                                    -0.05
+
+
+                                PullZ =
+                                    0.24
+
+
+                            ------------------------------------------------
+                            -- 左腿最后
+                            ------------------------------------------------
+
+                            elseif
+                                Name
+                                ==
+                                "Left Hip"
+                                or
+                                Name
+                                ==
+                                "LeftHip"
+                            then
+
+                                StartTime =
+                                    0.32
+
+
+                                EndTime =
+                                    0.96
+
+
+                                Pitch =
+                                    18
+
+
+                                Yaw =
+                                    -17
+
+
+                                Roll =
+                                    -25
+
+
+                                PullX =
+                                    -0.05
+
+
+                                PullY =
+                                    -0.06
+
+
+                                PullZ =
+                                    0.17
+
+
+                            else
+
+                                StartTime =
+                                    0.22
+
+
+                                EndTime =
+                                    0.88
+
+
+                                Pitch =
+                                    4
+
+
+                                Yaw =
+                                    8
+
+
+                                Roll =
+                                    7
+                            end
+
+
+                            local Recover =
+                                GetStageStrength(
+                                    Progress,
+                                    StartTime,
+                                    EndTime
                                 )
-                                *
-                                CurrentRadius
 
 
-                            local Y =
+                            local Strength =
+                                1
+                                -
+                                Recover
+
+
+                            ------------------------------------------------
+                            -- 不是死板的固定角度
+                            -- 加非常轻微的空间波动
+                            ------------------------------------------------
+
+                            local Wave =
                                 math.sin(
-                                    Angle
-                                )
-                                *
-                                CurrentRadius
-
-
-                            ------------------------------------------------
-                            -- 向神威空间深处拉伸
-                            ------------------------------------------------
-
-                            local Z =
-                                Position.Z
-                                +
-                                Strength
-                                *
-                                (
-                                    1.65
-                                    +
-                                    math.abs(
-                                        Position.Y
-                                    )
-                                    *
-                                    0.13
-                                )
-
-
-                            Z +=
-                                math.sin(
-                                    Elapsed
+                                    Time
                                     *
                                     8
                                     +
-                                    Data.Seed
+                                    StartTime
+                                    *
+                                    13
                                 )
-                                *
-                                0.07
-                                *
-                                Strength
 
 
-                            ------------------------------------------------
-                            -- 注意这里使用 CharacterWarpCFrame
-                            -- 不是正在旋转的 VortexCenter.CFrame
-                            ------------------------------------------------
+                            local Wave2 =
+                                math.cos(
+                                    Time
+                                    *
+                                    5.5
+                                    +
+                                    EndTime
+                                    *
+                                    11
+                                )
 
-                            Visual.CFrame =
-                                CharacterWarpCFrame
-                                *
+
+                            return
                                 CFrame.new(
-                                    X,
-                                    Y,
-                                    Z
+                                    PullX
+                                    *
+                                    Strength
+                                    +
+                                    Wave
+                                    *
+                                    0.025
+                                    *
+                                    Strength,
+
+                                    PullY
+                                    *
+                                    Strength
+                                    +
+                                    Wave2
+                                    *
+                                    0.018
+                                    *
+                                    Strength,
+
+                                    PullZ
+                                    *
+                                    Strength
                                 )
                                 *
-                                Data.LocalRotation
-
-
-                            ------------------------------------------------
-                            -- 空间拉伸
-                            ------------------------------------------------
-
-                            Visual.Size =
-                                Vector3.new(
-                                    Data.OriginalSize.X
-                                    *
-                                    (
-                                        0.88
-                                        +
-                                        Ease
+                                CFrame.Angles(
+                                    math.rad(
+                                        Pitch
                                         *
-                                        0.12
-                                    ),
-
-                                    Data.OriginalSize.Y
-                                    *
-                                    (
-                                        0.90
-                                        +
-                                        Ease
-                                        *
-                                        0.10
-                                    ),
-
-                                    Data.OriginalSize.Z
-                                    *
-                                    (
-                                        1
-                                        +
                                         Strength
+                                        +
+                                        Wave
                                         *
-                                        0.48
+                                        2.4
+                                        *
+                                        Strength
+                                    ),
+
+                                    math.rad(
+                                        Yaw
+                                        *
+                                        Strength
+                                    ),
+
+                                    math.rad(
+                                        Roll
+                                        *
+                                        Strength
+                                        +
+                                        Wave2
+                                        *
+                                        3
+                                        *
+                                        Strength
                                     )
                                 )
+                        end
 
 
-                            Visual.Color =
-                                Data.Source.Color
+                        ------------------------------------------------
+                        -- 神威人物现身
+                        ------------------------------------------------
+
+                        local WarpDuration =
+                            1.92
 
 
-                            Visual.Material =
-                                Data.Source.Material
+                        local WarpStarted =
+                            os.clock()
 
 
-                            Visual.Transparency =
+                        while
+                            os.clock()
+                            -
+                            WarpStarted
+                            <
+                            WarpDuration
+                        do
+
+                            if
+                                not VisualCharacter
+                                or
+                                not VisualCharacter.Parent
+                                or
+                                not VisualRoot
+                                or
+                                not VisualRoot.Parent
+                            then
+
+                                break
+                            end
+
+
+                            local Elapsed =
+                                os.clock()
+                                -
+                                WarpStarted
+
+
+                            local Progress =
                                 math.clamp(
-                                    Data.OriginalTransparency
-                                    +
-                                    Strength
-                                    *
-                                    0.18,
+                                    Elapsed
+                                    /
+                                    WarpDuration,
+
                                     0,
                                     1
                                 )
 
 
                             ------------------------------------------------
-                            -- 辅助残影
+                            -- 整体恢复曲线
                             ------------------------------------------------
 
-                            local Ghost =
-                                Data.Ghost
+                            local Ease =
+                                1
+                                -
+                                (
+                                    1
+                                    -
+                                    Progress
+                                )
+                                ^
+                                4
 
 
-                            if
-                                Ghost
-                                and
-                                Ghost.Parent
-                            then
+                            local GlobalWarp =
+                                1
+                                -
+                                Ease
 
-                                local GhostAngle =
-                                    Angle
+
+                            ------------------------------------------------
+                            -- 真正螺旋路径
+                            --
+                            -- 前期离角色正常位置较远
+                            -- 随着恢复半径不断缩小
+                            ------------------------------------------------
+
+                            local SpiralTurns =
+                                GlobalWarp
+                                *
+                                math.pi
+                                *
+                                1.25
+
+
+                            local SpiralRadius =
+                                GlobalWarp
+                                *
+                                0.62
+
+
+                            local SpiralX =
+                                math.cos(
+                                    Elapsed
+                                    *
+                                    4.9
                                     +
-                                    0.18
-                                    *
-                                    Strength
+                                    0.6
+                                )
+                                *
+                                SpiralRadius
 
 
-                                local GhostRadius =
-                                    CurrentRadius
+                            local SpiralY =
+                                math.sin(
+                                    Elapsed
                                     *
-                                    (
-                                        0.94
-                                        +
-                                        Strength
+                                    5.7
+                                )
+                                *
+                                GlobalWarp
+                                *
+                                0.27
+
+
+                            local SpiralZ =
+                                GlobalWarp
+                                *
+                                1.55
+
+
+                            ------------------------------------------------
+                            -- 整个人不是陀螺
+                            --
+                            -- 这里只给少量整体倾斜
+                            -- 主要扭曲来自 Motor6D
+                            ------------------------------------------------
+
+                            local VisualPivot =
+                                OriginalRootCFrame
+                                *
+                                CFrame.new(
+                                    SpiralX,
+                                    SpiralY,
+                                    SpiralZ
+                                )
+                                *
+                                CFrame.Angles(
+                                    math.rad(
+                                        -13
                                         *
-                                        0.08
-                                    )
+                                        GlobalWarp
+                                    ),
 
-
-                                local GX =
-                                    math.cos(
-                                        GhostAngle
-                                    )
-                                    *
-                                    GhostRadius
-
-
-                                local GY =
-                                    math.sin(
-                                        GhostAngle
-                                    )
-                                    *
-                                    GhostRadius
-
-
-                                Ghost.CFrame =
-                                    CharacterWarpCFrame
-                                    *
-                                    CFrame.new(
-                                        GX,
-                                        GY,
-                                        Z
-                                        +
-                                        0.25
-                                    )
-                                    *
-                                    Data.LocalRotation
-
-
-                                Ghost.Size =
-                                    Vector3.new(
-                                        Data.OriginalSize.X
+                                    math.rad(
+                                        -24
                                         *
-                                        0.96,
+                                        GlobalWarp
+                                    ),
 
-                                        Data.OriginalSize.Y
-                                        *
-                                        0.96,
+                                    SpiralTurns
+                                    *
+                                    0.26
+                                )
 
-                                        Data.OriginalSize.Z
+
+                            VisualCharacter:
+                                PivotTo(
+                                    VisualPivot
+                                )
+
+
+                            ------------------------------------------------
+                            -- 每个 Motor 分阶段扭曲
+                            ------------------------------------------------
+
+                            for Motor,
+                                BaseTransform
+                            in pairs(
+                                VisualMotorBase
+                            ) do
+
+                                if
+                                    Motor
+                                    and
+                                    Motor.Parent
+                                then
+
+                                    Motor.Transform =
+                                        BaseTransform
                                         *
-                                        (
+                                        GetMotorWarp(
+                                            Motor,
+                                            Progress,
+                                            Elapsed
+                                        )
+                                end
+                            end
+
+
+                            ------------------------------------------------
+                            -- Visual Character 从神威里逐渐显现
+                            ------------------------------------------------
+
+                            local Reveal =
+                                math.clamp(
+                                    Progress
+                                    /
+                                    0.48,
+
+                                    0,
+                                    1
+                                )
+
+
+                            local RevealEase =
+                                1
+                                -
+                                (
+                                    1
+                                    -
+                                    Reveal
+                                )
+                                ^
+                                3
+
+
+                            for Part,
+                                OriginalTransparency
+                            in pairs(
+                                VisualTransparency
+                            ) do
+
+                                if
+                                    Part
+                                    and
+                                    Part.Parent
+                                then
+
+                                    if
+                                        Part
+                                        ==
+                                        VisualRoot
+                                    then
+
+                                        Part.Transparency =
+                                            1
+
+                                    else
+
+                                        Part.Transparency =
+                                            math.clamp(
+                                                1
+                                                +
+                                                (
+                                                    OriginalTransparency
+                                                    -
+                                                    1
+                                                )
+                                                *
+                                                RevealEase
+                                                +
+                                                GlobalWarp
+                                                *
+                                                0.08,
+
+                                                0,
+                                                1
+                                            )
+                                    end
+                                end
+                            end
+
+
+                            for Decal,
+                                OriginalTransparency
+                            in pairs(
+                                VisualDecalTransparency
+                            ) do
+
+                                if
+                                    Decal
+                                    and
+                                    Decal.Parent
+                                then
+
+                                    Decal.Transparency =
+                                        math.clamp(
                                             1
                                             +
-                                            Strength
+                                            (
+                                                OriginalTransparency
+                                                -
+                                                1
+                                            )
                                             *
-                                            0.85
+                                            RevealEase,
+
+                                            0,
+                                            1
                                         )
+                                end
+                            end
+
+
+                            ------------------------------------------------
+                            -- Trail 强度随扭曲变化
+                            ------------------------------------------------
+
+                            for _,
+                                Trail
+                            in ipairs(
+                                VisualTrails
+                            ) do
+
+                                if
+                                    Trail
+                                    and
+                                    Trail.Parent
+                                then
+
+                                    Trail.Enabled =
+                                        GlobalWarp
+                                        >
+                                        0.05
+
+
+                                    Trail.Lifetime =
+                                        0.07
+                                        +
+                                        GlobalWarp
+                                        *
+                                        0.23
+                                end
+                            end
+
+
+                            ------------------------------------------------
+                            -- 真人隐藏状态下
+                            -- Motor 同时平滑恢复
+                            --
+                            -- 所以交叉淡入时真人已经是正常姿势
+                            ------------------------------------------------
+
+                            local RealRecover =
+                                math.clamp(
+                                    (
+                                        Progress
+                                        -
+                                        0.35
                                     )
+                                    /
+                                    0.65,
+
+                                    0,
+                                    1
+                                )
 
 
-                                Ghost.Transparency =
-                                    0.90
-                                    +
-                                    Ease
+                            local RealRecoverEase =
+                                1
+                                -
+                                (
+                                    1
+                                    -
+                                    RealRecover
+                                )
+                                ^
+                                4
+
+
+                            for Motor,
+                                OriginalTransform
+                            in pairs(
+                                SavedMotors
+                            ) do
+
+                                if
+                                    Motor
+                                    and
+                                    Motor.Parent
+                                then
+
+                                    Motor.Transform =
+                                        Motor.Transform:
+                                            Lerp(
+                                                OriginalTransform,
+                                                RealRecoverEase
+                                            )
+                                end
+                            end
+
+
+                            ------------------------------------------------
+                            -- 神威最强的时候镜头轻微被吸进去
+                            --
+                            -- 不使用不稳定的 Camera skew
+                            ------------------------------------------------
+
+                            Camera.FieldOfView =
+                                57
+                                +
+                                GlobalWarp
+                                *
+                                5.5
+                                +
+                                math.sin(
+                                    Elapsed
                                     *
-                                    0.10
+                                    7
+                                )
+                                *
+                                GlobalWarp
+                                *
+                                0.7
+
+
+                            CTX.RunService.RenderStepped:
+                                Wait()
+                        end
+
+
+                        ------------------------------------------------
+                        -- Visual Rig 强制回到正常关节
+                        ------------------------------------------------
+
+                        for Motor,
+                            BaseTransform
+                        in pairs(
+                            VisualMotorBase
+                        ) do
+
+                            if
+                                Motor
+                                and
+                                Motor.Parent
+                            then
+
+                                Motor.Transform =
+                                    BaseTransform
                             end
                         end
-                    end
 
 
-                    CTX.RunService.RenderStepped:
-                        Wait()
-                end
-
-
-                --------------------------------------------------------
-                -- 神威结束以后
-                -- 视觉人物先贴合当前真实姿势
-                --------------------------------------------------------
-
-                for _,
-                    Data
-                in ipairs(
-                    KamuiVisualParts
-                ) do
-
-                    if
-                        Data.Visual
-                        and
-                        Data.Visual.Parent
-                        and
-                        Data.Source
-                        and
-                        Data.Source.Parent
-                    then
-
-                        Data.Visual.CFrame =
-                            Data.Source.CFrame
-
-
-                        Data.Visual.Size =
-                            Data.OriginalSize
-
-
-                        Data.Visual.Color =
-                            Data.Source.Color
-
-
-                        Data.Visual.Material =
-                            Data.Source.Material
-
-
-                        Data.Visual.Transparency =
-                            Data.OriginalTransparency
-                    end
-                end
-
-
-                --------------------------------------------------------
-                -- 真实人物仍然保持隐藏
-                -- 先把真实人物姿势恢复正常
-                --------------------------------------------------------
-
-                local MotorRestoreTime =
-                    0.52
-
-
-                for Motor,
-                    Transform
-                in pairs(
-                    SavedMotors
-                ) do
-
-                    if
-                        Motor
-                        and
-                        Motor.Parent
-                    then
-
-                        CTX.TweenService:
-                            Create(
-                                Motor,
-
-                                TweenInfo.new(
-                                    MotorRestoreTime,
-                                    Enum.EasingStyle.Quint,
-                                    Enum.EasingDirection.Out
-                                ),
-
-                                {
-                                    Transform =
-                                        Transform
-                                }
-                            ):
-                            Play()
-                    end
-                end
-
-
-                --------------------------------------------------------
-                -- 在 Motor 恢复期间
-                -- Visual 每帧追踪真实身体
-                --
-                -- 所以玩家会慢慢站直
-                -- 而不是下一帧瞬间站直
-                --------------------------------------------------------
-
-                local PoseRestoreStart =
-                    os.clock()
-
-
-                while
-                    os.clock()
-                    -
-                    PoseRestoreStart
-                    <
-                    MotorRestoreTime
-                do
-
-                    for _,
-                        Data
-                    in ipairs(
-                        KamuiVisualParts
-                    ) do
-
-                        if
-                            Data.Visual
-                            and
-                            Data.Visual.Parent
-                            and
-                            Data.Source
-                            and
-                            Data.Source.Parent
-                        then
-
-                            Data.Visual.CFrame =
-                                Data.Source.CFrame
-
-
-                            Data.Visual.Size =
-                                Data.OriginalSize
-
-
-                            Data.Visual.Color =
-                                Data.Source.Color
-
-
-                            Data.Visual.Material =
-                                Data.Source.Material
-                        end
-
-
-                        if
-                            Data.Ghost
-                            and
-                            Data.Ghost.Parent
-                        then
-
-                            Data.Ghost.Transparency =
-                                1
-                        end
-                    end
-
-
-                    CTX.RunService.RenderStepped:
-                        Wait()
-                end
-
-
-                --------------------------------------------------------
-                -- 最后视觉人物 → 真实人物交叉淡入
-                --------------------------------------------------------
-
-                local BlendStart =
-                    os.clock()
-
-
-                local BlendDuration =
-                    0.20
-
-
-                while
-                    os.clock()
-                    -
-                    BlendStart
-                    <
-                    BlendDuration
-                do
-
-                    local BlendAlpha =
-                        math.clamp(
-                            (
-                                os.clock()
-                                -
-                                BlendStart
+                        VisualCharacter:
+                            PivotTo(
+                                OriginalRootCFrame
                             )
-                            /
-                            BlendDuration,
-                            0,
-                            1
-                        )
 
+
+                        ------------------------------------------------
+                        -- 真人人物最终恢复正常姿势
+                        ------------------------------------------------
+
+                        for Motor,
+                            OriginalTransform
+                        in pairs(
+                            SavedMotors
+                        ) do
+
+                            if
+                                Motor
+                                and
+                                Motor.Parent
+                            then
+
+                                Motor.Transform =
+                                    OriginalTransform
+                            end
+                        end
+
+
+                        ------------------------------------------------
+                        -- Visual → 真人无缝交叉淡入
+                        ------------------------------------------------
+
+                        local BlendDuration =
+                            0.26
+
+
+                        local BlendStarted =
+                            os.clock()
+
+
+                        while
+                            os.clock()
+                            -
+                            BlendStarted
+                            <
+                            BlendDuration
+                        do
+
+                            local BlendAlpha =
+                                math.clamp(
+                                    (
+                                        os.clock()
+                                        -
+                                        BlendStarted
+                                    )
+                                    /
+                                    BlendDuration,
+
+                                    0,
+                                    1
+                                )
+
+
+                            ------------------------------------------------
+                            -- Visual 始终和真人当前位置同步
+                            ------------------------------------------------
+
+                            if
+                                VisualCharacter
+                                and
+                                VisualCharacter.Parent
+                            then
+
+                                VisualCharacter:
+                                    PivotTo(
+                                        Root.CFrame
+                                    )
+                            end
+
+
+                            ------------------------------------------------
+                            -- 真人淡入
+                            ------------------------------------------------
+
+                            for Part,
+                                OriginalTransparency
+                            in pairs(
+                                SavedParts
+                            ) do
+
+                                if
+                                    Part
+                                    and
+                                    Part.Parent
+                                then
+
+                                    Part.LocalTransparencyModifier =
+                                        1
+                                        +
+                                        (
+                                            OriginalTransparency
+                                            -
+                                            1
+                                        )
+                                        *
+                                        BlendAlpha
+                                end
+                            end
+
+
+                            for Decal,
+                                OriginalTransparency
+                            in pairs(
+                                SavedDecals
+                            ) do
+
+                                if
+                                    Decal
+                                    and
+                                    Decal.Parent
+                                then
+
+                                    Decal.Transparency =
+                                        1
+                                        +
+                                        (
+                                            OriginalTransparency
+                                            -
+                                            1
+                                        )
+                                        *
+                                        BlendAlpha
+                                end
+                            end
+
+
+                            ------------------------------------------------
+                            -- Visual 淡出
+                            ------------------------------------------------
+
+                            for Part,
+                                OriginalTransparency
+                            in pairs(
+                                VisualTransparency
+                            ) do
+
+                                if
+                                    Part
+                                    and
+                                    Part.Parent
+                                then
+
+                                    if
+                                        Part
+                                        ==
+                                        VisualRoot
+                                    then
+
+                                        Part.Transparency =
+                                            1
+
+                                    else
+
+                                        Part.Transparency =
+                                            math.clamp(
+                                                OriginalTransparency
+                                                +
+                                                BlendAlpha,
+
+                                                0,
+                                                1
+                                            )
+                                    end
+                                end
+                            end
+
+
+                            for Decal,
+                                OriginalTransparency
+                            in pairs(
+                                VisualDecalTransparency
+                            ) do
+
+                                if
+                                    Decal
+                                    and
+                                    Decal.Parent
+                                then
+
+                                    Decal.Transparency =
+                                        math.clamp(
+                                            OriginalTransparency
+                                            +
+                                            BlendAlpha,
+
+                                            0,
+                                            1
+                                        )
+                                end
+                            end
+
+
+                            CTX.RunService.RenderStepped:
+                                Wait()
+                        end
+
+
+                        VisualWarpSuccess =
+                            true
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 视觉替身失败时的安全降级
+                --
+                -- 不允许再卡成只剩头
+                --------------------------------------------------------
+
+                if
+                    not VisualWarpSuccess
+                then
 
                     for Part,
                         OriginalTransparency
@@ -6419,58 +7945,51 @@ CART3R_Module(
                         then
 
                             Part.LocalTransparencyModifier =
-                                1
-                                +
-                                (
-                                    OriginalTransparency
-                                    -
-                                    1
-                                )
-                                *
-                                BlendAlpha
+                                OriginalTransparency
                         end
                     end
 
 
-                    for _,
-                        Data
-                    in ipairs(
-                        KamuiVisualParts
+                    for Decal,
+                        OriginalTransparency
+                    in pairs(
+                        SavedDecals
                     ) do
 
                         if
-                            Data.Visual
+                            Decal
                             and
-                            Data.Visual.Parent
-                            and
-                            Data.Source
-                            and
-                            Data.Source.Parent
+                            Decal.Parent
                         then
 
-                            Data.Visual.CFrame =
-                                Data.Source.CFrame
-
-
-                            Data.Visual.Transparency =
-                                math.clamp(
-                                    Data.OriginalTransparency
-                                    +
-                                    BlendAlpha,
-                                    0,
-                                    1
-                                )
+                            Decal.Transparency =
+                                OriginalTransparency
                         end
                     end
 
 
-                    CTX.RunService.RenderStepped:
-                        Wait()
+                    for Motor,
+                        OriginalTransform
+                    in pairs(
+                        SavedMotors
+                    ) do
+
+                        if
+                            Motor
+                            and
+                            Motor.Parent
+                        then
+
+                            Motor.Transform =
+                                OriginalTransform
+                        end
+                    end
                 end
 
 
                 --------------------------------------------------------
-                -- 确保真实人物恢复
+                -- 无论成功失败
+                -- 真人最后必须完整恢复
                 --------------------------------------------------------
 
                 for Part,
@@ -6491,38 +8010,59 @@ CART3R_Module(
                 end
 
 
-                --------------------------------------------------------
-                -- 删除视觉人物
-                --------------------------------------------------------
-
-                for _,
-                    Data
-                in ipairs(
-                    KamuiVisualParts
+                for Decal,
+                    OriginalTransparency
+                in pairs(
+                    SavedDecals
                 ) do
 
                     if
-                        Data.Visual
+                        Decal
                         and
-                        Data.Visual.Parent
+                        Decal.Parent
                     then
 
-                        Data.Visual:
-                            Destroy()
-                    end
-
-
-                    if
-                        Data.Ghost
-                        and
-                        Data.Ghost.Parent
-                    then
-
-                        Data.Ghost:
-                            Destroy()
+                        Decal.Transparency =
+                            OriginalTransparency
                     end
                 end
 
+
+                for Motor,
+                    OriginalTransform
+                in pairs(
+                    SavedMotors
+                ) do
+
+                    if
+                        Motor
+                        and
+                        Motor.Parent
+                    then
+
+                        Motor.Transform =
+                            OriginalTransform
+                    end
+                end
+
+
+                --------------------------------------------------------
+                -- 删除视觉角色
+                --------------------------------------------------------
+
+                if
+                    VisualCharacter
+                    and
+                    VisualCharacter.Parent
+                then
+
+                    VisualCharacter:
+                        Destroy()
+                end
+
+
+                VisualCharacter =
+                    nil
 
                 --------------------------------------------------------
                 -- 恢复脸部贴图
@@ -8032,6 +9572,10 @@ TitleImage.ImageTransparency =
                 --------------------------------------------------------
                 -- 清理
                 --------------------------------------------------------
+
+                KamuiWatchdogFinished =
+                    true
+
 
                 task.delay(
                     0.35,
